@@ -72,7 +72,7 @@ export function AppHeader({ onOpenSettings }: AppHeaderProps) {
                   text-surface-500 dark:text-surface-400
                   leading-tight
                 ">
-                  Conversor NF-e para DANFE
+                  Conversor de XML para DANFE
                 </span>
               </div>
             </div>

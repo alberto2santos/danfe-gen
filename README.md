@@ -9,6 +9,7 @@ Conversor de XML de NF-e para **DANFE A4** e **etiqueta térmica 80 mm**, execut
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)](https://react.dev)
+[![PWA manifest](https://img.shields.io/badge/PWA-manifest-5A0FC8?logo=pwa)](https://danfe-gen.vercel.app)
 
 ![Prévia do DanfeGen](public/og-preview.png)
 
@@ -27,13 +28,15 @@ Você escolhe o XML da NF-e, confere os dados extraídos e baixa o DANFE em PDF 
 - **Processamento em lote:** aceita ZIP ou pasta com até 50 XMLs, gera os PDFs em um Web Worker e entrega um ZIP de PDFs separados ou um único PDF mesclado. O nome dos arquivos aceita `{serie}`, `{numero}` e `{emitente}`.
 - **Marca d'água conforme o estado do documento:** homologação, autorizada (cStat 100/150), denegada (110/301/302), sem protocolo e códigos desconhecidos têm apresentações distintas.
 - **Configurações da empresa:** dados, logo e cor, salvos apenas no `localStorage` do seu navegador.
+- **Logo antigo:** configurações salvas ou importadas com logo acima de 512 KB são preservadas e sinalizadas; uploads novos continuam limitados a 512 KB.
 - **Compartilhamento:** usa a Web Share API com arquivos quando o navegador permite; caso contrário, baixa o PDF.
 - **E-mail:** abre o aplicativo de e-mail do dispositivo com a mensagem preenchida. O PDF não é anexado automaticamente.
-- **Tema claro e escuro**, layout responsivo e instalação como PWA em navegadores compatíveis.
+- **Tema claro e escuro** e layout responsivo. O manifest permite instalar o app em navegadores compatíveis; não há service worker nem garantia de funcionamento offline.
 
 ## Privacidade
 
 - O parse do XML, a geração do PDF e o compartilhamento acontecem no navegador. O projeto não tem API nem funções de servidor.
+- O Vercel Web Analytics registra visualizações de páginas e dados técnicos de acesso; não recebe o conteúdo dos XMLs nem dos PDFs.
 - Tema e configurações da empresa ficam no `localStorage`. O conteúdo das notas não é salvo.
 - Como em qualquer site, a hospedagem pode registrar dados técnicos de acesso (como endereço IP). Isso não inclui o conteúdo dos arquivos que você abre.
 - Para conferir por conta própria: abra as ferramentas de desenvolvedor do navegador, vá à aba **Rede**, converta um XML e observe que nenhuma requisição leva o conteúdo do arquivo.
@@ -113,20 +116,17 @@ Acesse [http://localhost:5173](http://localhost:5173). O projeto não usa variá
 
 Os testes Vitest cobrem o parser, as regras de marca d'água, a validação da configuração da empresa e formatadores. O corpus em `tests/fixtures/` reúne XMLs **fictícios** que exercitam situações como muitos itens (paginação), observações longas, vários volumes, duplicatas, diferentes CST/CSOSN, homologação e produção, nota denegada, ausência de protocolo, chave de acesso válida e inválida, e presença ou ausência do grupo `pag`.
 
-Para ver os números atuais e a cobertura, rode `npm test` e `npm run test:coverage`.
+Última execução: 76 testes passaram em 11 arquivos.
 
 ## Desempenho
 
-Medição anterior, feita com `npm run analyze` e Lighthouse 11.7.1 (perfil mobile, throttling simulado, preview local de produção). Elas precedem a limpeza de dependências e serão refeitas.
-
-- JS inicial: de 1.240,48 kB para **547,81 kB** sem gzip (de 447,25 kB para **168,90 kB** com gzip) depois da divisão dos chunks.
-- A página inicial não carrega o renderer de PDF nem o worker. O worker de lote (2.273,28 kB sem gzip) e o renderer de PDF só são baixados ao usar essas funções.
-- Lighthouse: Performance 75 e Acessibilidade 100. É uma medição pontual e varia conforme o ambiente.
-
+- JS carregado na entrada: **544,83 kB** bruto (**168,48 kB** gzip). O renderer de PDF e o worker de lote são carregados fora da entrada inicial.
+- Chunk do renderer de PDF: **1.576,55 kB** bruto (**528,67 kB** gzip). O worker de lote: **2.273,28 kB** bruto (**787,78 kB** gzip).
+- Lighthouse 12.8.2 mobile no preview de produção: Performance **64**, LCP **5,8 s**, CLS **0**, INP indisponível no teste de laboratório e TBT **30 ms**. A auditoria recebeu scripts do Kaspersky (incluindo um script de 192 kB e 5,3 s de atraso de renderização), então Performance e LCP não representam uma medição isolada do app.
 ## Limitações
 
 - Cada XML pode ter até 1 MB. ZIPs e pastas têm limite total de 50 MB e até 50 XMLs por lote.
-- O DanfeGen não bloqueia XMLs cuja chave de acesso tenha dígito verificador inválido. A validação existe como utilitário, mas hoje o app aceita o arquivo.
+- Quando o dígito verificador da chave é inválido, o app mostra um aviso e permite continuar a gerar o DANFE; chave ausente ou malformada também gera um aviso.
 - O grupo de pagamento (`pag`) não é exibido no DANFE. XMLs sem esse grupo são aceitos.
 - O schema reconhece campos como IBS/CBS e ICMSUFDest, mas isso não significa que o projeto implemente ou valide todas as regras fiscais, cálculos ou versões de leiaute. Confirme os requisitos na documentação oficial vigente e com um profissional qualificado.
 - O compartilhamento de arquivos depende do suporte do navegador; sem ele, o PDF é baixado.
