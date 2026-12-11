@@ -53,7 +53,7 @@
     "audit": "npm audit --audit-level=high"
   },
   "dependencies": {
-    "@react-pdf/renderer": "^4.1.6",
+    "@react-pdf/renderer": "^4.9.2",
     "@vercel/analytics": "^2.0.1",
     "decimal.js": "^10.6.0",
     "fast-xml-parser": "^5.11.2",
