@@ -50,6 +50,9 @@ export function BatchProgress({ items, current, total }: BatchProgressProps) {
 
   return (
     <div className="card p-4 space-y-4">
+      <h1 className="text-lg font-semibold text-surface-900 dark:text-surface-50">
+        Processamento em lote
+      </h1>
 
       {/* Barra de progresso geral */}
       <div className="space-y-2">
@@ -72,12 +75,19 @@ export function BatchProgress({ items, current, total }: BatchProgressProps) {
         <Progress
           value={current}
           max={total}
+          label="Progresso do lote"
           variant={errs > 0 ? 'warning' : 'brand'}
           size="md"
         />
 
+        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {isFinished
+            ? `Lote concluído: ${done} de ${total} processados, ${errs} com erro.`
+            : `Processando lote: ${current} de ${total} concluídos.`}
+        </p>
+
         <div className="flex items-center gap-4 text-xs">
-          <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+          <span className="text-emerald-700 dark:text-emerald-400 font-medium">
             ✓ {done} concluídos
           </span>
           {pend > 0 && (
@@ -90,7 +100,7 @@ export function BatchProgress({ items, current, total }: BatchProgressProps) {
               ✗ {errs} com erro
             </span>
           )}
-          <span className="ml-auto text-surface-400 dark:text-surface-500 font-mono">
+          <span className="ml-auto text-surface-600 dark:text-surface-400 font-mono">
             {current}/{total}
           </span>
         </div>
@@ -138,7 +148,7 @@ export function BatchProgress({ items, current, total }: BatchProgressProps) {
             {item.error && (
               <span
                 title={item.error}
-                className="shrink-0 text-danger-500 dark:text-danger-400 truncate max-w-[130px]"
+                className="shrink-0 text-danger-700 dark:text-danger-400 truncate max-w-[130px]"
               >
                 {item.error}
               </span>

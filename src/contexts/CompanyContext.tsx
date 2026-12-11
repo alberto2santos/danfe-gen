@@ -6,59 +6,60 @@ import {
   useEffect,
   type ReactNode,
 } from 'react'
-import type { CompanyConfig } from '@/types/company.types'
-import { DEFAULT_COMPANY_CONFIG } from '@/types/company.types'
+import {
+  DEFAULT_COMPANY_CONFIG,
+  type CompanyConfig,
+} from '@/types/company.types'
+import {
+  importCompanyConfig,
+  loadCompanyConfig,
+  sanitizeCompanyConfig,
+} from '@/schemas/companySchema'
 
 const STORAGE_KEY = 'danfegen-company'
 
-/* ─── Context ─────────────────────────────────────────────────── */
 interface CompanyContextValue {
-  config:        CompanyConfig
-  updateConfig:  (partial: Partial<CompanyConfig>) => void
-  resetConfig:   () => void
-  exportConfig:  () => void
-  importConfig:  (json: string) => boolean
+  config: CompanyConfig
+  updateConfig: (partial: Partial<CompanyConfig>) => void
+  resetConfig: () => void
+  exportConfig: () => void
+  importConfig: (json: string) => boolean
 }
 
 const CompanyContext = createContext<CompanyContextValue | null>(null)
 
-/* ─── Helpers de persistência ─────────────────────────────────── */
 function loadFromStorage(): CompanyConfig {
+  let rawConfig: string | null = null
+
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return DEFAULT_COMPANY_CONFIG
-    const parsed = JSON.parse(raw) as CompanyConfig
-    // Migration — garante que versões antigas recebam defaults
-    return { ...DEFAULT_COMPANY_CONFIG, ...parsed, version: 1 }
+    rawConfig = localStorage.getItem(STORAGE_KEY)
   } catch {
-    return DEFAULT_COMPANY_CONFIG
+    // Storage may be disabled by the browser.
   }
+
+  return loadCompanyConfig(rawConfig)
 }
 
 function saveToStorage(config: CompanyConfig): void {
+  const validated = sanitizeCompanyConfig(config)
+
   try {
-    // Mascara o token ERP antes de salvar (segurança)
-    const safe: CompanyConfig = {
-      ...config,
-      erpWebhookUrl: config.erpWebhookUrl ? '***ENCRYPTED***' : '',
-    }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(safe))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(validated))
   } catch {
-    // quota exceeded — falha silenciosa
+    // Quota may be exceeded or storage may be disabled.
   }
+
 }
 
-/* ─── Provider ────────────────────────────────────────────────── */
 export function CompanyProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<CompanyConfig>(loadFromStorage)
 
-  // Persiste no localStorage sempre que a config mudar
   useEffect(() => {
     saveToStorage(config)
   }, [config])
 
   const updateConfig = useCallback((partial: Partial<CompanyConfig>) => {
-    setConfig(prev => ({ ...prev, ...partial }))
+    setConfig(previous => ({ ...previous, ...partial }))
   }, [])
 
   const resetConfig = useCallback(() => {
@@ -67,32 +68,25 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const exportConfig = useCallback(() => {
-    const exportData: CompanyConfig = {
-      ...config,
-      erpWebhookUrl: '',  // nunca exporta token real
-    }
     const blob = new Blob(
-      [JSON.stringify(exportData, null, 2)],
-      { type: 'application/json' }
+      [JSON.stringify(config, null, 2)],
+      { type: 'application/json' },
     )
-    const url  = URL.createObjectURL(blob)
+    const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
-    link.href     = url
+    link.href = url
     link.download = 'danfegen-config.json'
     link.click()
     URL.revokeObjectURL(url)
   }, [config])
 
   const importConfig = useCallback((json: string): boolean => {
-    try {
-      const parsed = JSON.parse(json) as Partial<CompanyConfig>
-      if (typeof parsed !== 'object' || parsed === null) return false
-      setConfig(prev => ({ ...prev, ...parsed, version: 1 }))
-      return true
-    } catch {
-      return false
-    }
-  }, [])
+    const imported = importCompanyConfig(json, config)
+    if (!imported) return false
+
+    setConfig(imported)
+    return true
+  }, [config])
 
   return (
     <CompanyContext.Provider value={{ config, updateConfig, resetConfig, exportConfig, importConfig }}>
@@ -101,9 +95,8 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
   )
 }
 
-/* ─── Hook ────────────────────────────────────────────────────── */
 export function useCompany(): CompanyContextValue {
-  const ctx = useContext(CompanyContext)
-  if (!ctx) throw new Error('useCompany deve ser usado dentro de <CompanyProvider>')
-  return ctx
+  const context = useContext(CompanyContext)
+  if (!context) throw new Error('useCompany deve ser usado dentro de <CompanyProvider>')
+  return context
 }

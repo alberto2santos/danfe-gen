@@ -73,10 +73,6 @@ export const HELP_GLOSSARY: HelpGlossaryItem[] = [
     definition: 'Versão reduzida do DANFE para impressoras térmicas — utilizada em entregas e logística.',
   },
   {
-    term:       'Webhook',
-    definition: 'URL que recebe dados automaticamente de outro sistema. Usado para integrar o DanfeGen com ERPs.',
-  },
-  {
     term:       'Lote',
     definition: 'Processamento de múltiplos arquivos XML de uma só vez.',
   },
@@ -109,7 +105,7 @@ export const HELP_TABS: HelpTab[] = [
             content: `
               Arraste o arquivo .xml para a área indicada na tela,
               ou clique nela para selecionar o arquivo no seu computador.
-              Também é possível enviar um .zip com até 10 XMLs para processamento em lote.
+              Também é possível enviar um .zip ou selecionar uma pasta com até 50 XMLs.
             `,
           },
           {
@@ -248,7 +244,7 @@ export const HELP_TABS: HelpTab[] = [
       {
         id:    'download-lote',
         title: 'Download em lote (ZIP)',
-        content: 'Processe até 10 NF-es de uma vez e baixe todos os DANFEs em um único arquivo ZIP.',
+        content: 'Processe até 50 NF-es de uma vez a partir de um ZIP ou pasta e baixe os PDFs em ZIP ou mesclados em um PDF.',
         steps: [
           {
             title:   'Prepare o arquivo ZIP',
@@ -266,7 +262,7 @@ export const HELP_TABS: HelpTab[] = [
             title:   'Selecione os XMLs para processar',
             content: `
               O sistema extrai e lista todos os XMLs encontrados.
-              Marque os que deseja processar (máximo 10 por vez).
+              Marque os que deseja processar (máximo 50 por vez).
               XMLs inválidos aparecem desabilitados com o motivo do erro.
             `,
           },
@@ -275,8 +271,8 @@ export const HELP_TABS: HelpTab[] = [
             content: 'Uma barra de progresso mostra o andamento de cada nota.',
           },
           {
-            title:   'Clique em "Baixar ZIP"',
-            content: 'Todos os DANFEs são empacotados em um único arquivo .zip.',
+            title:   'Escolha e baixe a saída',
+            content: 'Escolha ZIP com PDFs separados ou PDF único mesclado e clique no botão de download.',
           },
         ],
         images: [
@@ -287,8 +283,7 @@ export const HELP_TABS: HelpTab[] = [
           {
             type:    'success',
             content: `
-              O lote suporta até 10 NF-es por vez. Para volumes maiores,
-              divida em grupos de 10 e processe um de cada vez.
+              O lote suporta até 50 NF-es por vez. O processamento ocorre no navegador, em segundo plano.
             `,
           },
           {
@@ -310,61 +305,21 @@ export const HELP_TABS: HelpTab[] = [
     sections: [
       {
         id:    'envio-email',
-        title: 'Como enviar o DANFE por e-mail',
+        title: 'Enviar o DANFE por e-mail',
         content: `
-          O DanfeGen pode enviar o DANFE em PDF diretamente para o e-mail
-          do destinatário após a geração. É necessário configurar o e-mail
-          de envio antes de usar.
+          O botão abre o aplicativo de e-mail configurado no dispositivo e preenche o destinatário
+          quando o XML informa um endereço, além do assunto e da mensagem. O PDF não é anexado
+          automaticamente.
         `,
         steps: [
-          {
-            title:   'Configure o e-mail de envio nas Configurações',
-            content: `
-              Clique no ícone ⚙️ Configurações no canto superior direito.
-              Na seção Envio por E-mail, ative o toggle e preencha:
-              nome do remetente, e-mail remetente (domínio verificado),
-              e-mail de resposta (reply-to) e assunto personalizado.
-            `,
-          },
-          {
-            title:   'Gere o DANFE normalmente',
-            content: 'Faça o upload do XML e aguarde a geração do PDF.',
-          },
-          {
-            title:   'Clique em "Enviar por E-mail"',
-            content: `
-              O sistema envia o DANFE em anexo automaticamente para o e-mail
-              configurado ou para o e-mail do destinatário presente no XML da NF-e.
-            `,
-          },
-        ],
-        images: [
-          { file: 'help-12-settings-email.png', alt: 'Configuração de e-mail no painel de configurações' },
-          { file: 'help-04-botoes-acao.png',    alt: 'Botão Enviar por E-mail'                           },
-        ],
-        tips: [
-          {
-            type:    'warning',
-            content: `
-              O e-mail remetente precisa ser de um domínio verificado.
-              Não é possível usar Gmail, Hotmail ou Yahoo como remetente.
-              O envio é feito via Resend — configure o domínio em resend.com.
-            `,
-          },
-          {
-            type:    'info',
-            content: `
-              O assunto do e-mail suporta variáveis dinâmicas:
-              {{nNF}} = número da nota, {{emitente}} = nome da empresa, {{serie}} = série da NF-e.
-              Exemplo: "DANFE NF-e {{nNF}} — {{emitente}}".
-            `,
-          },
+          { title: 'Gere e baixe o DANFE', content: 'Salve o PDF no dispositivo antes de preparar a mensagem.' },
+          { title: 'Clique em "Enviar E-mail"', content: 'O aplicativo abre com destinatário, assunto e texto preenchidos.' },
+          { title: 'Anexe o PDF e envie', content: 'Adicione o arquivo baixado à mensagem no aplicativo de e-mail.' },
         ],
       },
     ],
   },
 
-  /* ── 5. Compartilhar ─────────────────────────────────────── */
   {
     id:    'compartilhar',
     label: 'Compartilhar',
@@ -491,92 +446,7 @@ export const HELP_TABS: HelpTab[] = [
     ],
   },
 
-  /* ── 7. ERP ──────────────────────────────────────────────── */
-  {
-    id:    'erp',
-    label: 'ERP',
-    sections: [
-      {
-        id:    'integracao-erp',
-        title: 'Integração com ERP',
-        content: `
-          O DanfeGen pode receber XMLs automaticamente do seu sistema ERP via webhook,
-          sem precisar fazer upload manualmente. Configure uma vez e use para sempre.
-        `,
-        steps: [
-          {
-            title:   'Abra as Configurações',
-            content: 'Clique no ícone ⚙️ no canto superior direito.',
-          },
-          {
-            title:   'Selecione seu ERP',
-            content: 'Na seção Integração ERP, escolha o sistema que você usa na lista.',
-          },
-          {
-            title:   'Copie a URL do Webhook',
-            content: `
-              Uma URL será gerada automaticamente.
-              Copie essa URL e cole no painel do seu ERP,
-              na seção de integrações ou webhooks.
-            `,
-          },
-          {
-            title:   'Teste a integração',
-            content: `
-              Emita uma NF-e pelo ERP e verifique se o XML chega automaticamente
-              no DanfeGen e o DANFE é gerado.
-            `,
-          },
-        ],
-        images: [
-          { file: 'help-13-settings-erp.png', alt: 'Configuração de integração ERP' },
-        ],
-        tips: [
-          {
-            type:    'info',
-            content: `
-              Não encontrou seu ERP na lista? Entre em contato pelo GitHub
-              — novas integrações são adicionadas com frequência.
-            `,
-          },
-        ],
-      },
-      {
-        id:    'erps-suportados',
-        title: 'ERPs suportados',
-        content: 'Veja onde configurar o webhook em cada sistema:',
-      },
-    ],
-  },
-]
 
-/* ─── ERPs suportados (tabela separada para reuso) ──────────── */
-export const HELP_ERPS = [
-  {
-    name:     'Bling',
-    path:     'Configurações → Integrações → Webhooks',
-    docsUrl:  'https://developer.bling.com.br',
-  },
-  {
-    name:     'Omie',
-    path:     'Configurações → Integrações → API / Webhook',
-    docsUrl:  'https://developer.omie.com.br',
-  },
-  {
-    name:     'Tiny ERP',
-    path:     'Preferências → Integrações → Webhook NF-e',
-    docsUrl:  'https://erp.tiny.com.br/ajuda',
-  },
-  {
-    name:     'Conta Azul',
-    path:     'Configurações → Integrações → Webhook',
-    docsUrl:  'https://desenvolvedor.contaazul.com',
-  },
-  {
-    name:     'TOTVS Protheus',
-    path:     'Módulo SIGAFIS → Parâmetros → Webhook NF-e',
-    docsUrl:  'https://tdn.totvs.com',
-  },
 ]
 
 /* ─── FAQ ────────────────────────────────────────────────────── */
@@ -584,10 +454,8 @@ export const HELP_FAQ: HelpFAQItem[] = [
   {
     question: 'O DanfeGen envia meus XMLs para algum servidor?',
     answer: `
-      Não. Todo o processamento acontece diretamente no seu navegador.
-      Nenhum arquivo XML, dado da empresa ou informação fiscal trafega pela internet.
-      A única exceção é o envio por e-mail, que usa a API Resend — e apenas o PDF
-      gerado é enviado, nunca o XML original.
+      Não. O XML é processado no navegador. O botão de e-mail apenas abre o aplicativo configurado
+      no dispositivo; você revisa a mensagem e decide se deseja anexar e enviar o PDF.
     `,
   },
   {
@@ -601,7 +469,7 @@ export const HELP_FAQ: HelpFAQItem[] = [
   {
     question: 'Quantos XMLs posso processar de uma vez?',
     answer: `
-      Em lote via ZIP, é possível processar até 10 NF-es por vez.
+      Em lote via ZIP ou pasta, é possível processar até 50 NF-es por vez.
       Para volumes maiores, divida os XMLs em grupos de 10
       e processe cada grupo separadamente.
     `,
@@ -640,12 +508,10 @@ export const HELP_FAQ: HelpFAQItem[] = [
     `,
   },
   {
-    question: 'O e-mail não está sendo enviado. O que pode ser?',
+    question: 'O PDF não foi anexado à mensagem. O que faço?',
     answer: `
-      Verifique se: (1) o toggle de envio por e-mail está ativado nas Configurações,
-      (2) o domínio do e-mail remetente está verificado no painel do Resend,
-      (3) a variável RESEND_API_KEY está configurada corretamente na Vercel.
-      Gmail, Hotmail e Yahoo não podem ser usados como remetente.
+      O botão abre o aplicativo de e-mail com assunto e texto preenchidos, mas não anexa arquivos.
+      Baixe o PDF do DANFE e anexe-o manualmente antes de enviar.
     `,
   },
   {
@@ -653,7 +519,7 @@ export const HELP_FAQ: HelpFAQItem[] = [
     answer: `
       Não. O DanfeGen é um Progressive Web App (PWA) que roda diretamente no navegador.
       Se quiser, pode instalar como app no desktop ou celular clicando em
-      "Instalar" no endereço do navegador — funciona offline para os recursos básicos.
+      "Instalar" no endereço do navegador. O app não oferece garantia de funcionamento offline.
     `,
   },
   {

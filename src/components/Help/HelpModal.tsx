@@ -15,8 +15,8 @@ import {
   Share2,
   Settings,
   ChevronRight,
-  Plug,
 } from 'lucide-react'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 
 /* ─── Tipos ───────────────────────────────────────────────────── */
 type TabId =
@@ -26,7 +26,6 @@ type TabId =
   | 'email'
   | 'compartilhar'
   | 'configuracoes'
-  | 'erp'
 
 interface Tab {
   id:    TabId
@@ -48,7 +47,6 @@ const TABS: Tab[] = [
   { id: 'email',         label: 'E-mail',        icon: <Mail      size={14} strokeWidth={2} /> },
   { id: 'compartilhar',  label: 'Compartilhar',  icon: <Share2    size={14} strokeWidth={2} /> },
   { id: 'configuracoes', label: 'Configurações', icon: <Settings  size={14} strokeWidth={2} /> },
-  { id: 'erp',           label: 'ERP',           icon: <Plug      size={14} strokeWidth={2} /> },
 ]
 
 /* ─── Sub-componente: imagem com fallback para placeholder ───── */
@@ -495,70 +493,6 @@ function TabConfiguracoes() {
   )
 }
 
-function TabERP() {
-  return (
-    <div className="space-y-5">
-      <p className="text-xs text-surface-500 dark:text-surface-400 leading-relaxed">
-        O DanfeGen pode receber XMLs automaticamente do seu sistema ERP via webhook,
-        sem precisar fazer upload manualmente.
-      </p>
-
-      <ImgPlaceholder name="help-13-settings-erp.png" alt="Configuração de integração ERP" />
-
-      <div>
-        <p className="text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wide mb-3">
-          Como configurar
-        </p>
-        <div className="space-y-4">
-          <Step number={1} title="Abra as Configurações">
-            Clique no ícone <strong>⚙️</strong> no canto superior direito.
-          </Step>
-          <Step number={2} title="Selecione seu ERP">
-            Na seção <strong>Integração ERP</strong>, escolha o sistema que você usa:
-            Bling, Omie, Tiny, Conta Azul ou TOTVS.
-          </Step>
-          <Step number={3} title="Copie a URL do Webhook">
-            Cole a URL gerada no painel do seu ERP, na seção de integrações ou webhooks.
-          </Step>
-          <Step number={4} title="Teste a integração">
-            Emita uma NF-e pelo ERP e verifique se o XML chega automaticamente no DanfeGen.
-          </Step>
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <p className="text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wide">
-          ERPs suportados
-        </p>
-        {[
-          { erp: 'Bling',          onde: 'Configurações → Integrações → Webhooks'          },
-          { erp: 'Omie',           onde: 'Configurações → Integrações → API / Webhook'      },
-          { erp: 'Tiny ERP',       onde: 'Preferências → Integrações → Webhook NF-e'        },
-          { erp: 'Conta Azul',     onde: 'Configurações → Integrações → Webhook'            },
-          { erp: 'TOTVS Protheus', onde: 'Módulo SIGAFIS → Parâmetros → Webhook NF-e'       },
-        ].map(({ erp, onde }) => (
-          <div key={erp} className="
-            flex flex-col gap-0.5
-            px-3 py-2 rounded-lg
-            bg-surface-50 dark:bg-surface-900
-            border border-surface-100 dark:border-surface-800
-            text-xs
-          ">
-            <span className="font-semibold text-surface-700 dark:text-surface-300">{erp}</span>
-            <span className="text-surface-400 dark:text-surface-500">{onde}</span>
-          </div>
-        ))}
-      </div>
-
-      <Tip type="info">
-        Não encontrou seu ERP na lista? Entre em contato — novas integrações são adicionadas
-        com frequência.
-      </Tip>
-    </div>
-  )
-}
-
-/* ─── Mapa de conteúdo das tabs ───────────────────────────────── */
 const TAB_CONTENT: Record<TabId, React.ReactNode> = {
   inicio:        <TabInicio />,
   imprimir:      <TabImprimir />,
@@ -566,7 +500,6 @@ const TAB_CONTENT: Record<TabId, React.ReactNode> = {
   email:         <TabEmail />,
   compartilhar:  <TabCompartilhar />,
   configuracoes: <TabConfiguracoes />,
-  erp:           <TabERP />,
 }
 
 /* ─── Componente principal ────────────────────────────────────── */
@@ -574,14 +507,9 @@ export function HelpModal({ open, onClose, onNavigateToHelp }: HelpModalProps) {
   const [activeTab, setActiveTab] = useState<TabId>('inicio')
   const closeButtonRef            = useRef<HTMLButtonElement>(null)
   const firstTabRef               = useRef<HTMLButtonElement>(null)
+  const dialogRef                 = useRef<HTMLDivElement>(null)
 
-  /* ─── Foco inicial ──────────────────────────────────────── */
-  useEffect(() => {
-    if (open) {
-      const t = setTimeout(() => firstTabRef.current?.focus(), 150)
-      return () => clearTimeout(t)
-    }
-  }, [open])
+  useFocusTrap(open, dialogRef, firstTabRef)
 
   /* ─── Fecha ao pressionar Escape ────────────────────────── */
   useEffect(() => {
@@ -623,9 +551,6 @@ export function HelpModal({ open, onClose, onNavigateToHelp }: HelpModalProps) {
 
       {/* ─── Modal ──────────────────────────────────────── */}
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Central de Ajuda — DanfeGen"
         className="
           fixed inset-0 z-[70]
           flex items-center justify-center
@@ -634,6 +559,11 @@ export function HelpModal({ open, onClose, onNavigateToHelp }: HelpModalProps) {
         "
       >
         <div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Central de Ajuda — DanfeGen"
+          tabIndex={-1}
           className="
             pointer-events-auto
             w-full max-w-2xl max-h-[90vh]
@@ -667,7 +597,7 @@ export function HelpModal({ open, onClose, onNavigateToHelp }: HelpModalProps) {
                 <h2 className="text-sm font-semibold text-surface-900 dark:text-surface-50">
                   Central de Ajuda
                 </h2>
-                <p className="text-xs text-surface-400 dark:text-surface-500">
+                <p className="text-xs text-surface-400 dark:text-surface-400">
                   Tudo o que você precisa saber para usar o DanfeGen
                 </p>
               </div>
@@ -755,7 +685,7 @@ export function HelpModal({ open, onClose, onNavigateToHelp }: HelpModalProps) {
             bg-surface-50/50 dark:bg-surface-900/50
             rounded-b-2xl
           ">
-            <p className="text-xs text-surface-400 dark:text-surface-500">
+            <p className="text-xs text-surface-400 dark:text-surface-400">
               Precisa de mais detalhes?
             </p>
             <button

@@ -4,13 +4,11 @@ import { useNavigate }          from 'react-router-dom'
 import {
   ArrowLeft,
   HelpCircle,
-  FileText,
   Printer,
   Download,
   Mail,
   Share2,
   Settings,
-  Plug,
   BookOpen,
   ExternalLink,
   ChevronRight,
@@ -18,9 +16,7 @@ import {
 }                               from 'lucide-react'
 import {
   HELP_TABS,
-  HELP_FAQ,
   HELP_GLOSSARY,
-  HELP_ERPS,
 }                               from '@/content/help.content'
 import { HelpSection }          from '@/components/Help/HelpSection'
 import { HelpFAQ }              from '@/components/Help/HelpFAQ'
@@ -34,7 +30,6 @@ const TAB_ICONS: Record<string, React.ReactNode> = {
   email:         <Mail        size={16} strokeWidth={2} />,
   compartilhar:  <Share2      size={16} strokeWidth={2} />,
   configuracoes: <Settings    size={16} strokeWidth={2} />,
-  erp:           <Plug        size={16} strokeWidth={2} />,
 }
 
 /* ─── Componente principal ────────────────────────────────────── */
@@ -285,7 +280,7 @@ export function HelpPage() {
 
             {/* Seções da tab */}
             <div className="space-y-10">
-              {currentTab?.sections.map((section, i) => (
+              {currentTab?.sections.map(section => (
                 <div
                   key={section.id}
                   className="
@@ -298,47 +293,7 @@ export function HelpPage() {
                     showImages={true}
                   />
 
-                  {/* ERPs suportados — só na tab ERP */}
-                  {activeTab === 'erp' && section.id === 'erps-suportados' && (
-                    <div className="mt-4 space-y-2">
-                      {HELP_ERPS.map(erp => (
-                        <div
-                          key={erp.name}
-                          className="
-                            flex items-center justify-between gap-4
-                            px-4 py-3 rounded-xl
-                            bg-surface-50 dark:bg-surface-900
-                            border border-surface-100 dark:border-surface-800
-                          "
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-surface-800 dark:text-surface-100">
-                              {erp.name}
-                            </p>
-                            <p className="text-[10px] text-surface-400 dark:text-surface-500 truncate">
-                              {erp.path}
-                            </p>
-                          </div>
-                          <a
-                            href={erp.docsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="
-                              shrink-0
-                              flex items-center gap-1
-                              text-[10px] font-medium
-                              text-brand-600 dark:text-brand-400
-                              hover:underline
-                            "
-                          >
-                            Docs
-                            <ExternalLink size={10} strokeWidth={2} />
-                          </a>
-                        </div>
-                      ))}
                     </div>
-                  )}
-                </div>
               ))}
             </div>
 

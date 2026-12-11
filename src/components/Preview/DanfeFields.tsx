@@ -9,8 +9,11 @@ import {
   formatAmbiente,
   formatNumber,
   formatQuantity,
+  formatUnitCurrency,
+  isPositiveDecimal,
 }                              from '@/utils/formatters'
 import type { NFeDados }       from '@/types/nfe.types'
+import { checkProductTotal } from '@/utils/monetaryCheck'
 
 /* ─── Componente base de campo ────────────────────────────────── */
 interface FieldProps {
@@ -265,7 +268,7 @@ export function ProdutosFields({ nfe }: { nfe: NFeDados }) {
                 <td className="px-2 py-2.5 font-mono text-surface-500 whitespace-nowrap">{p.CFOP}</td>
                 <td className="px-2 py-2.5 text-surface-500 whitespace-nowrap">{p.uCom}</td>
                 <td className="px-2 py-2.5 tabular text-right text-surface-700 dark:text-surface-300 whitespace-nowrap">{formatQuantity(p.qCom)}</td>
-                <td className="px-2 py-2.5 tabular text-right text-surface-700 dark:text-surface-300 whitespace-nowrap">{formatCurrency(p.vUnCom)}</td>
+                <td className="px-2 py-2.5 tabular text-right text-surface-700 dark:text-surface-300 whitespace-nowrap">{formatUnitCurrency(p.vUnCom)}</td>
                 <td className="px-2 py-2.5 tabular text-right font-semibold text-surface-900 dark:text-surface-100 whitespace-nowrap">{formatCurrency(p.vProd)}</td>
               </tr>
             ))}
@@ -279,22 +282,33 @@ export function ProdutosFields({ nfe }: { nfe: NFeDados }) {
 /* ─── Totais ──────────────────────────────────────────────────── */
 export function TotaisFields({ nfe }: { nfe: NFeDados }) {
   const t = nfe.totais
+  const itemTotalCheck = checkProductTotal(nfe.produtos, t.vProd)
   return (
     <SectionCard title="Totais" icon={IconMoney}>
+      {itemTotalCheck.differs && (
+        <div
+          role="status"
+          className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+        >
+          Conferência indicativa: a soma dos valores dos itens ({formatCurrency(itemTotalCheck.calculated, 4)})
+          difere do total de produtos informado na NF-e ({formatCurrency(itemTotalCheck.declared, 4)}).
+          A divergência não bloqueia a geração do DANFE e pode depender dos campos de totalização do XML.
+        </div>
+      )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Field label="Valor dos Produtos" value={formatCurrency(t.vProd)} />
-        {t.vFrete !== undefined && t.vFrete > 0 && (
+        {t.vFrete !== undefined && isPositiveDecimal(t.vFrete) && (
           <Field label="Frete"   value={formatCurrency(t.vFrete)} />
         )}
-        {t.vSeg !== undefined && t.vSeg > 0 && (
+        {t.vSeg !== undefined && isPositiveDecimal(t.vSeg) && (
           <Field label="Seguro"  value={formatCurrency(t.vSeg)} />
         )}
-        {t.vDesc !== undefined && t.vDesc > 0 && (
+        {t.vDesc !== undefined && isPositiveDecimal(t.vDesc) && (
           <Field label="Desconto" value={`- ${formatCurrency(t.vDesc)}`} />
         )}
         <Field label="BC ICMS"   value={formatCurrency(t.vBC)}     />
         <Field label="ICMS"      value={formatCurrency(t.vICMS)}   />
-        {t.vIPI !== undefined && t.vIPI > 0 && (
+        {t.vIPI !== undefined && isPositiveDecimal(t.vIPI) && (
           <Field label="IPI"     value={formatCurrency(t.vIPI)} />
         )}
         <Field label="PIS"       value={formatCurrency(t.vPIS)}    />

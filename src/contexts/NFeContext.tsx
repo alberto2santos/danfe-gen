@@ -103,10 +103,10 @@ export function NFeProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const parseResult = useCallback((result: ParseResult) => {
-    if (result.success && result.data) {
+    if (result.success) {
       dispatch({ type: 'PARSE_SUCCESS', data: result.data })
     } else {
-      dispatch({ type: 'PARSE_ERROR', error: result.error ?? 'Erro desconhecido' })
+      dispatch({ type: 'PARSE_ERROR', error: result.error })
     }
   }, [])
 

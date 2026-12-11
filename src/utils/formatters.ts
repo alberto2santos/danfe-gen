@@ -1,3 +1,6 @@
+import Decimal from 'decimal.js'
+type DecimalValue = Decimal.Value
+
 /* ============================================================
    formatters.ts — Máscaras, moeda, datas e utilitários fiscais
    ============================================================ */
@@ -29,36 +32,47 @@ export function formatPhone(raw: string): string {
 }
 
 /* ─── Moeda e números ─────────────────────────────────────────── */
-export function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style:                 'currency',
-    currency:              'BRL',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value)
+function formatFixedDecimal(value: DecimalValue, decimals: number): string {
+  const fixed = new Decimal(value).toFixed(decimals, Decimal.ROUND_HALF_UP)
+  const [integer, fraction] = fixed.split('.')
+  const grouped = integer!.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return decimals > 0 ? `${grouped},${fraction}` : grouped
 }
 
-export function formatNumber(value: number, decimals = 2): string {
-  return new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(value)
+export function formatCurrency(value: DecimalValue, decimals = 2): string {
+  return `R$\u00a0${formatFixedDecimal(value, decimals)}`
 }
 
-export function formatQuantity(value: number): string {
-  // Até 4 casas decimais — remove zeros à direita
-  const formatted = new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 4,
-  }).format(value)
-  return formatted
+export function formatNumber(value: DecimalValue, decimals = 2): string {
+  return formatFixedDecimal(value, decimals)
 }
 
-export function formatPercent(value: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value) + '%'
+export function formatUnitValue(value: DecimalValue): string {
+  const source = String(value)
+  const fraction = source.split('.')[1] ?? ''
+  return formatNumber(value, Math.min(fraction.length, 4))
+}
+
+export function formatUnitCurrency(value: DecimalValue): string {
+  const source = String(value)
+  const fraction = source.split('.')[1] ?? ''
+  return formatCurrency(value, Math.min(fraction.length, 4))
+}
+
+export function isPositiveDecimal(value: DecimalValue): boolean {
+  return new Decimal(value).greaterThan(0)
+}
+
+export function formatQuantity(value: DecimalValue): string {
+  const fixed = new Decimal(value).toFixed(4, Decimal.ROUND_HALF_UP)
+  const [integer, fraction = ''] = fixed.split('.')
+  const trimmedFraction = fraction.replace(/0+$/, '')
+  const grouped = integer!.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return trimmedFraction ? `${grouped},${trimmedFraction}` : grouped
+}
+
+export function formatPercent(value: DecimalValue): string {
+  return `${formatNumber(value, 2)}%`
 }
 
 /* ─── Datas ───────────────────────────────────────────────────── */

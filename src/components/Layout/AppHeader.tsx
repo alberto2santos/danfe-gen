@@ -10,7 +10,7 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({ onOpenSettings }: AppHeaderProps) {
-  const { theme, toggleTheme, isDark } = useTheme()
+  const { toggleTheme, isDark } = useTheme()
   const { state, reset }               = useNFe()
   const showReset                      = state.step !== 'upload'
   const navigate                       = useNavigate()
@@ -20,7 +20,6 @@ export function AppHeader({ onOpenSettings }: AppHeaderProps) {
   return (
     <>
       <header
-        role="banner"
         className="
           sticky top-0 z-50
           border-b border-surface-200 dark:border-surface-800

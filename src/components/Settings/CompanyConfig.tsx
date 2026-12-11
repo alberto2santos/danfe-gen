@@ -9,17 +9,17 @@ import {
   X, Upload, RotateCcw,
   Download, FolderOpen,
   Building2, Palette,
-  Plug, Save, Mail,
-  ToggleLeft, ToggleRight,
+  Save,
 }                                from 'lucide-react'
 import { useCompany }            from '@/contexts/CompanyContext'
 import type {
   CompanyConfig as CompanyConfigType,
-  ErpProvider,
   LogoPosition,
 }                                from '@/types/company.types'
+import { isLogoOversized }       from '@/schemas/companySchema'
 import { isValidCNPJ }           from '@/utils/cnpjValidator'
 import { formatCNPJ }            from '@/utils/formatters'
+import { useFocusTrap }          from '@/hooks/useFocusTrap'
 
 /* ─── Props ───────────────────────────────────────────────────── */
 interface CompanyConfigProps {
@@ -28,15 +28,6 @@ interface CompanyConfigProps {
 }
 
 /* ─── Helpers ─────────────────────────────────────────────────── */
-const ERP_OPTIONS: { value: ErpProvider; label: string }[] = [
-  { value: 'none',      label: 'Nenhum'         },
-  { value: 'bling',     label: 'Bling'           },
-  { value: 'omie',      label: 'Omie'            },
-  { value: 'tiny',      label: 'Tiny ERP'        },
-  { value: 'contaazul', label: 'Conta Azul'      },
-  { value: 'totvs',     label: 'TOTVS Protheus'  },
-]
-
 const LOGO_POSITIONS: { value: LogoPosition; label: string }[] = [
   { value: 'left',   label: 'Esquerda' },
   { value: 'center', label: 'Centro'   },
@@ -61,7 +52,7 @@ interface FormFieldProps {
 
 function FormField({ label, htmlFor, required, error, hint, children }: FormFieldProps) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label
         htmlFor={htmlFor}
         className="text-xs font-medium text-surface-600 dark:text-surface-400"
@@ -98,7 +89,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         ref={ref}
         {...props}
         className={`
-          w-full px-3 py-2 rounded-lg text-sm
+          w-full min-w-0 max-w-full px-3 py-2 rounded-lg text-sm
           border transition-colors duration-150
           bg-white dark:bg-surface-900
           text-surface-900 dark:text-surface-100
@@ -123,7 +114,7 @@ function Textarea({ className = '', ...props }: React.TextareaHTMLAttributes<HTM
     <textarea
       {...props}
       className={`
-        w-full px-3 py-2 rounded-lg text-sm resize-none
+        w-full min-w-0 max-w-full px-3 py-2 rounded-lg text-sm resize-none
         border border-surface-200 dark:border-surface-700
         bg-white dark:bg-surface-900
         text-surface-900 dark:text-surface-100
@@ -134,52 +125,6 @@ function Textarea({ className = '', ...props }: React.TextareaHTMLAttributes<HTM
         ${className}
       `}
     />
-  )
-}
-
-/* ─── Sub-componente: toggle switch ──────────────────────────────*/
-interface ToggleSwitchProps {
-  id:       string
-  checked:  boolean
-  onChange: (checked: boolean) => void
-  label:    string
-}
-
-function ToggleSwitch({ id, checked, onChange, label }: ToggleSwitchProps) {
-  return (
-    <label
-      htmlFor={id}
-      className="flex items-center justify-between cursor-pointer group"
-    >
-      <span className="text-sm text-surface-700 dark:text-surface-300 group-hover:text-surface-900 dark:group-hover:text-surface-100 transition-colors">
-        {label}
-      </span>
-      <div className="relative">
-        <input
-          id={id}
-          type="checkbox"
-          checked={checked}
-          onChange={e => onChange(e.target.checked)}
-          className="sr-only"
-        />
-        <div
-          className={`
-            w-10 h-5 rounded-full transition-colors duration-200
-            ${checked
-              ? 'bg-brand-600 dark:bg-brand-500'
-              : 'bg-surface-200 dark:bg-surface-700'}
-          `}
-        />
-        <div
-          className={`
-            absolute top-0.5 left-0.5
-            w-4 h-4 rounded-full bg-white shadow-sm
-            transition-transform duration-200
-            ${checked ? 'translate-x-5' : 'translate-x-0'}
-          `}
-        />
-      </div>
-    </label>
   )
 }
 
@@ -209,16 +154,12 @@ function DrawerSection({ title, icon, children }: DrawerSectionProps) {
 /* ─── Componente principal ────────────────────────────────────── */
 export function CompanyConfig({ open, onClose }: CompanyConfigProps) {
   const { config, updateConfig, resetConfig, exportConfig, importConfig } = useCompany()
+  const logoIsOversized = isLogoOversized(config.logoUrl)
   const importInputRef = useRef<HTMLInputElement>(null)
   const firstFocusRef  = useRef<HTMLInputElement>(null)
+  const drawerRef      = useRef<HTMLDivElement>(null)
 
-  /* ─── Foco inicial quando drawer abre ──────────────────────── */
-  useEffect(() => {
-    if (open) {
-      const t = setTimeout(() => firstFocusRef.current?.focus(), 150)
-      return () => clearTimeout(t)
-    }
-  }, [open])
+  useFocusTrap(open, drawerRef, firstFocusRef)
 
   /* ─── Fecha ao pressionar Escape ────────────────────────────── */
   useEffect(() => {
@@ -293,29 +234,6 @@ export function CompanyConfig({ open, onClose }: CompanyConfigProps) {
     updateConfig({ cnpj: masked })
   }, [updateConfig])
 
-  /* ─── Helper: atualiza emailSend parcialmente ───────────────── */
-  const updateEmailSend = useCallback((
-    partial: Partial<CompanyConfigType['emailSend']>
-  ) => {
-    updateConfig({
-      emailSend: {
-        ...config.emailSend,
-        ...partial,
-      },
-    })
-  }, [config.emailSend, updateConfig])
-
-  /* ─── Validação do e-mail de envio ──────────────────────────── */
-  const fromEmailError = config.emailSend?.fromEmail
-    && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.emailSend.fromEmail)
-      ? 'E-mail inválido'
-      : null
-
-  const replyToError = config.emailSend?.replyTo
-    && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.emailSend.replyTo)
-      ? 'E-mail inválido'
-      : null
-
   if (!open) return null
 
   return (
@@ -333,10 +251,12 @@ export function CompanyConfig({ open, onClose }: CompanyConfigProps) {
       />
 
       {/* ─── Drawer ─────────────────────────────────────────── */}
-      <aside
+      <div
+        ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-label="Configurações da empresa"
+        tabIndex={-1}
         className="
           fixed top-0 right-0 z-[70]
           h-full w-full sm:w-[420px]
@@ -371,7 +291,7 @@ export function CompanyConfig({ open, onClose }: CompanyConfigProps) {
               <h2 className="text-sm font-semibold text-surface-900 dark:text-surface-50">
                 Configurações
               </h2>
-              <p className="text-xs text-surface-400 dark:text-surface-500">
+              <p className="text-xs text-surface-400 dark:text-surface-400">
                 Personalize o DANFE da sua empresa
               </p>
             </div>
@@ -452,7 +372,7 @@ export function CompanyConfig({ open, onClose }: CompanyConfigProps) {
                 />
               </FormField>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FormField label="Telefone" htmlFor="cfg-phone">
                   <Input
                     id="cfg-phone"
@@ -547,6 +467,11 @@ export function CompanyConfig({ open, onClose }: CompanyConfigProps) {
                     onChange={handleLogoUpload}
                   />
                 </div>
+                {logoIsOversized && (
+                  <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">
+                    O logo salvo ou importado excede 512 KB. Ele foi preservado; envie outro logo de até 512 KB para substituí-lo.
+                  </p>
+                )}
               </FormField>
 
               {/* Posição do logo */}
@@ -672,254 +597,6 @@ export function CompanyConfig({ open, onClose }: CompanyConfigProps) {
               </div>
             </DrawerSection>
 
-            {/* ════ Seção 3 — Envio por E-mail ✅ NOVO ═════════ */}
-            <DrawerSection
-              title="Envio por E-mail"
-              icon={<Mail size={14} strokeWidth={2} />}
-            >
-              {/* Toggle habilitar/desabilitar */}
-              <div className="
-                px-3 py-2.5 rounded-lg
-                bg-surface-50 dark:bg-surface-900
-                border border-surface-100 dark:border-surface-800
-              ">
-                <ToggleSwitch
-                  id="cfg-email-enabled"
-                  checked={config.emailSend?.enabled ?? false}
-                  onChange={v => updateEmailSend({ enabled: v })}
-                  label="Habilitar envio por e-mail"
-                />
-              </div>
-
-              {config.emailSend?.enabled && (
-                <div className="space-y-3 animate-slide-in-up">
-
-                  {/* Aviso Resend */}
-                  <div
-                    role="note"
-                    className="
-                      flex items-start gap-2 px-3 py-2.5 rounded-lg
-                      bg-brand-50 dark:bg-brand-950/30
-                      border border-brand-100 dark:border-brand-900
-                      text-xs text-brand-700 dark:text-brand-400
-                    "
-                  >
-                    <svg
-                      aria-hidden="true"
-                      width="14" height="14" viewBox="0 0 16 16"
-                      fill="none" className="shrink-0 mt-0.5"
-                    >
-                      <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.4"/>
-                      <path d="M8 7v4M8 5.5v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                    </svg>
-                    <span>
-                      Os e-mails são enviados via <strong>Resend</strong>.
-                      Configure a variável <code className="font-mono bg-brand-100 dark:bg-brand-900/50 px-1 rounded">RESEND_API_KEY</code> no painel da Vercel.
-                    </span>
-                  </div>
-
-                  {/* Nome e e-mail do remetente */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <FormField
-                      label="Nome do Remetente"
-                      htmlFor="cfg-email-from-name"
-                      hint="Ex: Empresa ABC"
-                    >
-                      <Input
-                        id="cfg-email-from-name"
-                        type="text"
-                        value={config.emailSend?.fromName ?? ''}
-                        onChange={e => updateEmailSend({ fromName: e.target.value })}
-                        placeholder={config.name || 'Minha Empresa'}
-                        maxLength={60}
-                      />
-                    </FormField>
-
-                    <FormField
-                      label="E-mail Remetente"
-                      htmlFor="cfg-email-from"
-                      required
-                      error={fromEmailError}
-                      hint="Domínio verificado no Resend"
-                    >
-                      <Input
-                        id="cfg-email-from"
-                        type="email"
-                        value={config.emailSend?.fromEmail ?? ''}
-                        onChange={e => updateEmailSend({ fromEmail: e.target.value })}
-                        placeholder="nfe@suaempresa.com.br"
-                        maxLength={80}
-                        hasError={!!fromEmailError}
-                        inputMode="email"
-                      />
-                    </FormField>
-                  </div>
-
-                  {/* Reply-To e Destino padrão */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <FormField
-                      label="Reply-To"
-                      htmlFor="cfg-email-reply"
-                      error={replyToError}
-                      hint="E-mail de resposta"
-                    >
-                      <Input
-                        id="cfg-email-reply"
-                        type="email"
-                        value={config.emailSend?.replyTo ?? ''}
-                        onChange={e => updateEmailSend({ replyTo: e.target.value })}
-                        placeholder="financeiro@empresa.com.br"
-                        maxLength={80}
-                        hasError={!!replyToError}
-                        inputMode="email"
-                      />
-                    </FormField>
-
-                    <FormField
-                      label="Destinatário Padrão"
-                      htmlFor="cfg-email-default-to"
-                      hint="Usado se o XML não tiver e-mail"
-                    >
-                      <Input
-                        id="cfg-email-default-to"
-                        type="email"
-                        value={config.emailSend?.defaultTo ?? ''}
-                        onChange={e => updateEmailSend({ defaultTo: e.target.value })}
-                        placeholder="cliente@email.com"
-                        maxLength={80}
-                        inputMode="email"
-                      />
-                    </FormField>
-                  </div>
-
-                  {/* Assunto */}
-                  <FormField
-                    label="Assunto do E-mail"
-                    htmlFor="cfg-email-subject"
-                    hint="Variáveis: {{nNF}}, {{emitente}}, {{serie}}"
-                  >
-                    <Input
-                      id="cfg-email-subject"
-                      type="text"
-                      value={config.emailSend?.subjectTemplate ?? ''}
-                      onChange={e => updateEmailSend({ subjectTemplate: e.target.value })}
-                      placeholder="DANFE NF-e {{nNF}} — {{emitente}}"
-                      maxLength={120}
-                    />
-                  </FormField>
-
-                  {/* Corpo do e-mail */}
-                  <FormField
-                    label="Corpo do E-mail (HTML)"
-                    htmlFor="cfg-email-body"
-                    hint="Suporta HTML básico. Deixe vazio para usar o padrão."
-                  >
-                    <Textarea
-                      id="cfg-email-body"
-                      rows={4}
-                      value={config.emailSend?.bodyTemplate ?? ''}
-                      onChange={e => updateEmailSend({ bodyTemplate: e.target.value })}
-                      placeholder={
-                        '<p>Prezado(a),</p>\n' +
-                        '<p>Segue em anexo o DANFE da NF-e nº <b>{{nNF}}</b>.</p>\n' +
-                        '<p>Atenciosamente,<br/>{{emitente}}</p>'
-                      }
-                    />
-                  </FormField>
-
-                  {/* Preview do template */}
-                  {config.emailSend?.subjectTemplate && (
-                    <div className="
-                      px-3 py-2.5 rounded-lg
-                      bg-surface-50 dark:bg-surface-900
-                      border border-surface-100 dark:border-surface-800
-                    ">
-                      <p className="text-[10px] font-medium text-surface-400 dark:text-surface-500 mb-1 uppercase tracking-wide">
-                        Preview do assunto
-                      </p>
-                      <p className="text-xs text-surface-700 dark:text-surface-300 font-mono">
-                        {config.emailSend.subjectTemplate
-                          .replace('{{nNF}}',      '000307873')
-                          .replace('{{emitente}}', config.name || 'Minha Empresa')
-                          .replace('{{serie}}',    '50')}
-                      </p>
-                    </div>
-                  )}
-
-                </div>
-              )}
-            </DrawerSection>
-
-            {/* ════ Seção 4 — Integração ERP ══════════════════ */}
-            <DrawerSection
-              title="Integração ERP"
-              icon={<Plug size={14} strokeWidth={2} />}
-            >
-              <FormField label="ERP / Sistema" htmlFor="cfg-erp">
-                <select
-                  id="cfg-erp"
-                  value={config.erpProvider}
-                  onChange={e => updateConfig({ erpProvider: e.target.value as ErpProvider })}
-                  className="
-                    w-full px-3 py-2 rounded-lg text-sm
-                    border border-surface-200 dark:border-surface-700
-                    bg-white dark:bg-surface-900
-                    text-surface-900 dark:text-surface-100
-                    focus:outline-none focus:ring-2
-                    focus:ring-brand-100 dark:focus:ring-brand-900
-                    focus:border-brand-400 dark:focus:border-brand-500
-                    transition-colors duration-150
-                    cursor-pointer
-                  "
-                >
-                  {ERP_OPTIONS.map(opt => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-
-              {config.erpProvider !== 'none' && (
-                <div className="space-y-3 animate-slide-in-up">
-                  <FormField label="URL do Webhook" htmlFor="cfg-webhook">
-                    <Input
-                      id="cfg-webhook"
-                      type="url"
-                      value={config.erpWebhookUrl}
-                      onChange={e => updateConfig({ erpWebhookUrl: e.target.value })}
-                      placeholder="https://api.seuserp.com/webhook/danfe"
-                      inputMode="url"
-                    />
-                  </FormField>
-
-                  <div
-                    role="note"
-                    className="
-                      flex items-start gap-2 px-3 py-2.5 rounded-lg
-                      bg-brand-50 dark:bg-brand-950/30
-                      border border-brand-100 dark:border-brand-900
-                      text-xs text-brand-700 dark:text-brand-400
-                    "
-                  >
-                    <svg
-                      aria-hidden="true"
-                      width="14" height="14" viewBox="0 0 16 16"
-                      fill="none" className="shrink-0 mt-0.5"
-                    >
-                      <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.4"/>
-                      <path d="M8 7v4M8 5.5v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                    </svg>
-                    <span>
-                      Configure o webhook no painel do{' '}
-                      <strong>{ERP_OPTIONS.find(o => o.value === config.erpProvider)?.label}</strong>{' '}
-                      para enviar XMLs automaticamente.
-                    </span>
-                  </div>
-                </div>
-              )}
-            </DrawerSection>
-
             {/* ════ Seção 5 — Backup de Configurações ══════════ */}
             <DrawerSection
               title="Backup de Configurações"
@@ -927,7 +604,6 @@ export function CompanyConfig({ open, onClose }: CompanyConfigProps) {
             >
               <p className="text-xs text-surface-500 dark:text-surface-400">
                 Exporte as configurações em JSON para fazer backup ou compartilhar entre dispositivos.
-                O token ERP não é exportado por segurança.
               </p>
 
               <div className="grid grid-cols-2 gap-2">
@@ -980,7 +656,7 @@ export function CompanyConfig({ open, onClose }: CompanyConfigProps) {
 
         {/* ─── Footer do drawer ────────────────────────────── */}
         <div className="
-          shrink-0 flex items-center justify-between
+          shrink-0 flex flex-wrap items-center justify-between gap-3
           px-5 py-4
           border-t border-surface-100 dark:border-surface-800
           bg-surface-50/50 dark:bg-surface-900/50
@@ -1021,7 +697,7 @@ export function CompanyConfig({ open, onClose }: CompanyConfigProps) {
           </button>
         </div>
 
-      </aside>
+      </div>
     </>
   )
 }

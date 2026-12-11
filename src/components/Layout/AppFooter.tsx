@@ -5,7 +5,6 @@ export function AppFooter() {
 
   return (
     <footer
-      role="contentinfo"
       className="
         mt-auto
         border-t border-surface-200 dark:border-surface-800
@@ -18,7 +17,7 @@ export function AppFooter() {
           flex flex-col sm:flex-row
           items-center justify-between
           gap-3 py-4 md:py-5
-          text-xs text-surface-400 dark:text-surface-500
+          text-xs text-surface-600 dark:text-surface-300
         ">
 
           {/* ─── Esquerda — marca + direitos ────────────────── */}

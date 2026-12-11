@@ -1,324 +1,137 @@
-# DanfeGen — Conversor NF-e para DANFE PDF
+# DanfeGen
 
-![DanfeGen Preview](public/og-preview.png)
+Conversor de XML de NF-e para **DANFE A4** e **etiqueta térmica 80 mm**, executado inteiramente no navegador.
 
-Converta XML de NF-e em **DANFE PDF A4** e **Etiqueta Térmica 80mm** direto no navegador.
-100% local, sem cadastro, sem envio de dados.
+[Abrir o DanfeGen](https://danfe-gen.vercel.app) · [Repositório](https://github.com/alberto2santos/danfe-gen)
 
-[![Deploy](https://img.shields.io/badge/deploy-vercel-000?logo=vercel)](https://danfegen.vercel.app)
-[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue?logo=typescript)](https://www.typescriptlang.org)
-[![React](https://img.shields.io/badge/React-19-61dafb?logo=react)](https://react.dev)
-[![PWA](https://img.shields.io/badge/PWA-ready-5A0FC8?logo=pwa)](https://danfegen.vercel.app)
+[![Deploy](https://img.shields.io/badge/deploy-vercel-000?logo=vercel)](https://danfe-gen.vercel.app)
+[![CI](https://github.com/alberto2santos/danfe-gen/actions/workflows/ci.yml/badge.svg)](https://github.com/alberto2santos/danfe-gen/actions/workflows/ci.yml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)](https://react.dev)
 
----
+![Prévia do DanfeGen](public/og-preview.png)
 
-## ✨ Funcionalidades
+<!-- Substituir por um GIF curto (arrastar o XML, ver o DANFE, baixar o PDF) gravado da aplicação real. -->
 
-- 📄 **DANFE A4** — layout oficial SEFAZ com todos os campos obrigatórios
-- 🖨️ **Etiqueta Térmica 80mm** — otimizada para impressoras térmicas
-- 📦 **Processamento em lote** — múltiplos XMLs de uma vez, exporta ZIP
-- 🔒 **100% local** — nenhum XML é enviado para servidores
-- 🌙 **Dark mode** — tema claro e escuro automático
-- ⚙️ **Configurações da empresa** — logo, cor primária e integração ERP
-- 📤 **Compartilhamento direto** — Web Share API (WhatsApp, Drive, etc.) com fallback para download
-- 📧 **Envio por e-mail** — DANFE em anexo via Resend, configurável por empresa
-- 📲 **PWA instalável** — funciona offline após primeira visita
-- 🏛️ **Reforma Tributária 2026** — suporte a IBS, CBS e DIFAL no schema NF-e 4.00
-- 📱 **Responsivo** — funciona em desktop e mobile
+> **Projeto independente.** O DANFE é um documento auxiliar da NF-e. O DanfeGen não é uma ferramenta oficial da SEFAZ nem de qualquer órgão governamental, não valida a autenticidade fiscal do documento e não substitui a consulta aos sistemas oficiais.
 
----
+## Sobre
 
-## 🚀 Demo
+Você escolhe o XML da NF-e, confere os dados extraídos e baixa o DANFE em PDF ou imprime a etiqueta térmica. O XML é lido e o PDF é gerado no próprio navegador: nenhum arquivo é enviado a um servidor do projeto.
 
-**[danfegen.vercel.app](https://danfegen.vercel.app)**
+## Funcionalidades
 
----
+- **DANFE A4:** gerado a partir dos dados extraídos do XML.
+- **Etiqueta térmica 80 mm:** impressão pelo navegador, com layout próprio para impressoras térmicas.
+- **Processamento em lote:** aceita ZIP ou pasta com até 50 XMLs, gera os PDFs em um Web Worker e entrega um ZIP de PDFs separados ou um único PDF mesclado. O nome dos arquivos aceita `{serie}`, `{numero}` e `{emitente}`.
+- **Marca d'água conforme o estado do documento:** homologação, autorizada (cStat 100/150), denegada (110/301/302), sem protocolo e códigos desconhecidos têm apresentações distintas.
+- **Configurações da empresa:** dados, logo e cor, salvos apenas no `localStorage` do seu navegador.
+- **Compartilhamento:** usa a Web Share API com arquivos quando o navegador permite; caso contrário, baixa o PDF.
+- **E-mail:** abre o aplicativo de e-mail do dispositivo com a mensagem preenchida. O PDF não é anexado automaticamente.
+- **Tema claro e escuro**, layout responsivo e instalação como PWA em navegadores compatíveis.
 
-## 🛠️ Tecnologias
+## Privacidade
 
-| Camada      | Tecnologia                        |
-|-------------|-----------------------------------|
-| Framework   | React 19 + TypeScript 5.9         |
-| Build       | Vite 6 + SWC                      |
-| Estilo      | Tailwind CSS 3                    |
-| PDF         | @react-pdf/renderer 4             |
-| Validação   | Zod 4                             |
-| E-mail      | Resend SDK 4                      |
-| PWA         | Workbox 7                         |
-| Deploy      | Vercel (Edge + Functions)         |
+- O parse do XML, a geração do PDF e o compartilhamento acontecem no navegador. O projeto não tem API nem funções de servidor.
+- Tema e configurações da empresa ficam no `localStorage`. O conteúdo das notas não é salvo.
+- Como em qualquer site, a hospedagem pode registrar dados técnicos de acesso (como endereço IP). Isso não inclui o conteúdo dos arquivos que você abre.
+- Para conferir por conta própria: abra as ferramentas de desenvolvedor do navegador, vá à aba **Rede**, converta um XML e observe que nenhuma requisição leva o conteúdo do arquivo.
 
----
+## Como usar
 
-## 📁 Estrutura do Projeto
+1. Abra o [DanfeGen](https://danfe-gen.vercel.app) e arraste o XML (ou um ZIP/pasta, para lote).
+2. Confira os dados na pré-visualização.
+3. Baixe o DANFE A4, compartilhe o PDF ou imprima a etiqueta térmica.
 
-```
+**Impressora térmica**, no diálogo de impressão do navegador: margens em *Nenhuma*, cabeçalhos e rodapés desmarcados, escala em 100% e papel 80 mm com comprimento automático.
+
+## Tecnologias
+
+| Camada | Tecnologia |
+|---|---|
+| Interface | React 19, TypeScript 5.9 |
+| Build | Vite 6 com SWC |
+| Estilo | Tailwind CSS 3 |
+| PDF | @react-pdf/renderer 4 |
+| Validação | Zod 4 |
+| ZIP | fflate (leitura de ZIP enviado) e JSZip (saída do lote no worker) |
+| Testes | Vitest |
+| Hospedagem | Vercel, como site estático |
+
+## Arquitetura
+
+O app é uma SPA estática. A regra de negócio fica separada da interface:
+
+- `src/schemas/` valida o XML com Zod, e `src/utils/xmlParser.ts` extrai os dados da nota (`NFeDados`) do objeto validado.
+- `src/components/Danfe/` contém o DANFE A4 e a etiqueta térmica.
+- `src/hooks/useBatchProcessor.ts` coordena o lote, e o PDF de cada nota é gerado em um Web Worker, um por vez, para limitar o uso de memória.
+- `src/contexts/` guarda o estado compartilhado (nota atual, empresa e tema). A configuração da empresa é validada campo a campo ao ser lida do `localStorage` ou importada.
+- Código de barras Code 128 e QR Code são gerados em SVG, sem bibliotecas externas.
+
+```text
 danfe-gen/
-├── api/                          # Vercel Functions (Node.js)
-│   ├── generate-pdf.ts           # Gera PDF/ZIP server-side (single + batch)
-│   ├── parse-xml.ts              # Parseia e valida XML NF-e
-│   └── send-email.ts             # Envia DANFE por e-mail via Resend
-├── public/                       # Assets estáticos
-│   ├── fonts/                    # Inter Variable (woff2 + ttf)
-│   ├── help/                     # Imagens da documentação in-app
-│   ├── danfegen-icon.svg         # Ícone principal
-│   ├── danfegen-icon-192.png     # Ícone PWA 192×192
-│   ├── danfegen-icon-512.png     # Ícone PWA 512×512
-│   ├── og-preview.png            # Preview Open Graph
-│   └── manifest.webmanifest      # PWA manifest
+├── public/                  # ícones, manifest, fontes e imagem Open Graph
 ├── src/
-│   ├── components/
-│   │   ├── Danfe/                # DanfeA4, DanfeThermal
-│   │   ├── Help/                 # HelpModal, HelpFAQ, HelpSearch, HelpSection
-│   │   ├── Layout/               # AppHeader, AppFooter
-│   │   ├── Preview/              # DanfePreview, DanfeFields
-│   │   ├── Settings/             # CompanyConfig, ErpConnect
-│   │   ├── UI/                   # Alert, Badge, Button, Progress, Spinner, Toast
-│   │   └── Upload/               # UploadZone, BatchProgress
-│   ├── contexts/                 # CompanyContext, NFeContext, ThemeContext
-│   ├── hooks/
-│   │   ├── useBatchProcessor.ts  # Processa múltiplos XMLs em lote
-│   │   ├── useCompanyConfig.ts   # Persiste e gerencia config da empresa
-│   │   ├── useEmailSender.ts     # Envia e-mail via /api/send-email
-│   │   ├── useErpConnection.ts   # Integração com ERP via webhook
-│   │   ├── usePdfGenerator.ts    # Gera (generateA4), compartilha (shareA4) e envia PDF
-│   │   ├── useThermalPrint.ts    # Impressão térmica 80mm via window.print()
-│   │   └── useXmlParser.ts       # Parseia e valida XML NF-e com Zod
-│   ├── pages/
-│   │   └── HelpPage.tsx          # Página de ajuda com FAQ e busca
-│   ├── schemas/                  # Zod schemas (nfeSchema, nfeProcSchema)
-│   ├── types/                    # TypeScript types (nfe, company, erp)
-│   └── utils/
-│       ├── accessKeyValidator.ts # Validação da chave de acesso NF-e
-│       ├── cnpjValidator.ts      # Validação de CNPJ
-│       ├── code128.ts            # Geração de código de barras Code 128
-│       ├── danfeLayout.ts        # Constantes de layout do DANFE A4
-│       ├── formatters.ts         # Formatação de moeda, datas, CNPJ, etc.
-│       ├── qrCodeSvg.ts          # Geração de QR Code em SVG puro
-│       ├── xmlParser.ts          # Extrai NFeDados do objeto Zod validado
-│       └── zipProcessor.ts       # Compacta múltiplos PDFs em ZIP
-├── middleware.ts                 # Vercel Edge Middleware (auth + rate limit)
-└── vercel.json                   # Configuração de deploy e CSP
+│   ├── components/          # Danfe, Help, Layout, Preview, Settings, UI, Upload
+│   ├── contexts/            # CompanyContext, NFeContext, ThemeContext
+│   ├── hooks/               # lote, geração de PDF, impressão térmica e parse de XML
+│   ├── pages/               # página de ajuda
+│   ├── schemas/             # nfeSchema, nfeProcSchema, companySchema
+│   ├── types/               # tipos da NF-e e da empresa
+│   └── utils/               # chave de acesso, CNPJ, Code 128, QR Code, formatadores e parser
+├── tests/fixtures/          # XMLs fictícios usados nos testes
+└── vercel.json              # deploy e política de segurança de conteúdo (CSP)
 ```
 
----
+## Executar localmente
 
-## 💻 Rodando Localmente
-
-### Pré-requisitos
-
-- Node.js >= 20
-- npm >= 10
-
-### Instalação
+**Requisitos:** Node.js 20 ou superior e npm 10 ou superior.
 
 ```bash
-# Clone o repositório
 git clone https://github.com/alberto2santos/danfe-gen.git
 cd danfe-gen
-
-# Instale as dependências
 npm install
-```
-
-### Variáveis de Ambiente
-
-Crie um arquivo `.env` na raiz:
-
-```env
-# Chave master da API (server-side) — nunca commitar
-DANFEGEN_API_KEY=sua-chave-master-aqui
-
-# Chave pública para demo — pode commitar
-DANFEGEN_DEMO_KEY=demo-public-key-2024
-
-# Resend — envio de e-mails (server-side) — nunca commitar
-RESEND_API_KEY=re_suachaveaqui
-```
-
-> ⚠️ O arquivo `.env` já está no `.gitignore`. Nunca commite chaves reais.
-
-### Iniciando
-
-```bash
 npm run dev
 ```
 
-Acesse [http://localhost:5173](http://localhost:5173)
+Acesse [http://localhost:5173](http://localhost:5173). O projeto não usa variáveis de ambiente nem funções de servidor.
 
-> **Nota:** o comando `vercel dev` também funciona e disponibiliza as Vercel Functions
-> localmente. Na primeira execução, autentica com `vercel login` e confirma o link
-> com o projeto existente.
-
----
-
-## 📦 Scripts Disponíveis
-
-```bash
-npm run dev          # Servidor de desenvolvimento (Vite)
-npm run build        # Build de produção
-npm run preview      # Preview do build local
-npm run analyze      # Bundle analyzer (rollup-plugin-visualizer)
-npm run lint         # ESLint (zero warnings)
-npm run type-check   # TypeScript sem emitir arquivos
-npm run audit        # Auditoria de segurança npm
-```
-
----
-
-## 🖨️ Configurando Impressora Térmica
-
-No diálogo de impressão do navegador:
-
-1. **Margens** → Nenhuma
-2. **Cabeçalhos e Rodapés** → Desmarcar
-3. **Escala** → 100%
-4. **Tamanho do papel** → 80mm × Comprimento automático
-
----
-
-## 🔌 API (Vercel Functions)
-
-### `POST /api/generate-pdf`
-
-Gera PDF de uma NF-e ou lote de NF-es.
-
-```json
-// Single
-{
-  "mode": "single",
-  "nfeData": { ... },
-  "config": { ... }
-}
-
-// Batch (máx. 5 NF-es)
-{
-  "mode": "batch",
-  "items": [
-    { "nfeData": { ... } },
-    { "nfeData": { ... } }
-  ]
-}
-```
-
-**Headers obrigatórios:**
-```
-x-danfegen-key: sua-chave-api
-```
-
----
-
-### `POST /api/parse-xml`
-
-Parseia e valida um XML NF-e.
-
-```json
-{
-  "xml": "<nfeProc>...</nfeProc>"
-}
-```
-
----
-
-### `POST /api/send-email`
-
-Envia o DANFE em PDF por e-mail via Resend.
-
-```json
-{
-  "to":        "cliente@email.com",
-  "fromName":  "Minha Empresa",
-  "fromEmail": "nfe@minhaempresa.com.br",
-  "replyTo":   "financeiro@minhaempresa.com.br",
-  "subject":   "DANFE NF-e 307873 — Minha Empresa",
-  "body":      "<p>Segue o DANFE em anexo.</p>",
-  "pdfBase64": "JVBERi0x...",
-  "filename":  "DANFE-NF000307873-S50.pdf"
-}
-```
-
-> Requer `RESEND_API_KEY` configurada nas variáveis de ambiente da Vercel.
-
----
-
-## 📧 Configurando Envio por E-mail
-
-1. Crie uma conta gratuita em [resend.com](https://resend.com) (3.000 e-mails/mês)
-2. Verifique seu domínio em **Domains → Add Domain**
-3. Gere uma API Key em **API Keys → Create Key** com `Sending access`
-4. Adicione `RESEND_API_KEY` nas variáveis de ambiente da Vercel
-5. Configure remetente e templates na aba **Configurações → Envio por E-mail** do DanfeGen
-
----
-
-## 📤 Compartilhamento de PDF
-
-O botão **Compartilhar** usa a [Web Share API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Share_API) para enviar o PDF diretamente pelo WhatsApp, Telegram, Google Drive e outros apps do dispositivo.
-
-**Comportamento por contexto:**
-
-| Contexto | Comportamento |
+| Comando | Descrição |
 |---|---|
-| Produção (Vercel) | Gera PDF via API + compartilha arquivo |
-| Dev com `vercel dev` | Gera PDF via API + compartilha arquivo |
-| Dev com `npm run dev` | Fallback: compartilha texto + link |
-| Browser sem suporte | Fallback: download direto do PDF |
+| `npm run dev` | servidor de desenvolvimento |
+| `npm run build` | build de produção |
+| `npm run preview` | serve o build localmente |
+| `npm run analyze` | relatório do bundle em `dist/stats.html` |
+| `npm run lint` | ESLint, sem avisos permitidos |
+| `npm run type-check` | checagem de tipos |
+| `npm test` | testes com Vitest |
+| `npm run test:coverage` | testes com relatório de cobertura |
+| `npm run audit` | auditoria de dependências |
 
----
+## Testes
 
-## 📲 PWA — Instalação
+Os testes Vitest cobrem o parser, as regras de marca d'água, a validação da configuração da empresa e formatadores. O corpus em `tests/fixtures/` reúne XMLs **fictícios** que exercitam situações como muitos itens (paginação), observações longas, vários volumes, duplicatas, diferentes CST/CSOSN, homologação e produção, nota denegada, ausência de protocolo, chave de acesso válida e inválida, e presença ou ausência do grupo `pag`.
 
-O DanfeGen pode ser instalado como app nativo no desktop e mobile:
+Para ver os números atuais e a cobertura, rode `npm test` e `npm run test:coverage`.
 
-- **Chrome/Edge** → barra de endereços → ícone de instalação
-- **Android** → menu do navegador → "Adicionar à tela inicial"
-- **iOS Safari** → compartilhar → "Adicionar à Tela de Início"
+## Desempenho
 
-Após instalado, funciona offline para XMLs já processados.
+Medição anterior, feita com `npm run analyze` e Lighthouse 11.7.1 (perfil mobile, throttling simulado, preview local de produção). Elas precedem a limpeza de dependências e serão refeitas.
 
----
+- JS inicial: de 1.240,48 kB para **547,81 kB** sem gzip (de 447,25 kB para **168,90 kB** com gzip) depois da divisão dos chunks.
+- A página inicial não carrega o renderer de PDF nem o worker. O worker de lote (2.273,28 kB sem gzip) e o renderer de PDF só são baixados ao usar essas funções.
+- Lighthouse: Performance 75 e Acessibilidade 100. É uma medição pontual e varia conforme o ambiente.
 
-## 🏛️ Suporte à Reforma Tributária 2026
+## Limitações
 
-O schema NF-e 4.00 foi atualizado para suportar os novos campos fiscais:
+- Cada XML pode ter até 1 MB. ZIPs e pastas têm limite total de 50 MB e até 50 XMLs por lote.
+- O DanfeGen não bloqueia XMLs cuja chave de acesso tenha dígito verificador inválido. A validação existe como utilitário, mas hoje o app aceita o arquivo.
+- O grupo de pagamento (`pag`) não é exibido no DANFE. XMLs sem esse grupo são aceitos.
+- O schema reconhece campos como IBS/CBS e ICMSUFDest, mas isso não significa que o projeto implemente ou valide todas as regras fiscais, cálculos ou versões de leiaute. Confirme os requisitos na documentação oficial vigente e com um profissional qualificado.
+- O compartilhamento de arquivos depende do suporte do navegador; sem ele, o PDF é baixado.
+- O manifest permite instalar o app, mas não há service worker: o funcionamento offline não é garantido.
 
-- **IBS** — Imposto sobre Bens e Serviços
-- **CBS** — Contribuição sobre Bens e Serviços
-- **IBSCBS** — campo unificado no `<imposto>` de cada item
-- **IBSCBSTot** — totalizador no `<total>`
-- **ICMSUFDest** — DIFAL (já suportado)
+## Licença
 
----
-
-## 🔒 Segurança
-
-- XMLs processados **100% no navegador** — nunca trafegam pela rede
-- API protegida por `x-danfegen-key` via Edge Middleware
-- Rate limiting: 5 req/min (demo) · 10 req/min (master)
-- CORS restrito ao domínio de produção
-- CSP configurada com suporte a WebAssembly (`wasm-unsafe-eval`)
-- Chaves de API nunca expostas no bundle client-side
-
----
-
-## 🐛 Problemas Conhecidos
-
-### Marca d'água "SEM VALOR FISCAL" em NF-e de produção
-
-Se a marca d'água aparecer em notas com `tpAmb=1`, é cache do Vite do `@react-pdf/renderer`.
-Resolução:
-
-```bash
-npx vite --force
-```
-
-### `ECONNREFUSED` no botão Compartilhar em dev local
-
-O endpoint `/api/generate-pdf` é uma Vercel Function — não existe no `npm run dev` puro.
-Use `vercel dev` para ter as Functions disponíveis localmente, ou use o deploy de produção para testar o compartilhamento com PDF.
-
----
-
-## 📄 Licença
-
-MIT © 2026 [Alberto Luiz](https://github.com/alberto2santos)
+MIT © 2026 [Alberto Luiz](https://github.com/alberto2santos). Veja o arquivo [LICENSE](LICENSE).

@@ -1,12 +1,19 @@
 import { z } from 'zod'
+import Decimal from 'decimal.js'
 
 /* ─── Helpers ─────────────────────────────────────────────────── */
 const strReq = z.string().min(1)
 const strOpt = z.string().optional()
 
+const DECIMAL_PATTERN = /^[+-]?\d+(?:\.\d+)?$/
 const numStr = z.union([z.string(), z.number()])
-  .transform((v: string | number) => Number(v))
-  .refine((v: number) => !isNaN(v), { message: 'Valor numérico inválido' })
+  .transform((value: string | number) => String(value))
+  .pipe(z.string().max(64).regex(DECIMAL_PATTERN, { message: 'Valor numérico inválido' }))
+  .refine(value => new Decimal(value).isFinite(), { message: 'Valor numérico inválido' })
+const quantityOrUnitPrice = numStr.refine(
+  value => new Decimal(value).decimalPlaces() <= 4,
+  { message: 'Quantidade e valor unitário aceitam até 4 casas decimais' }
+)
 
 const coerceStr = z.union([z.string(), z.number()])
   .transform((v: string | number) => String(v))
@@ -98,14 +105,14 @@ export const DetSchema = z.object({
     CEST:       coerceStr.optional(),
     CFOP:       coerceStr,
     uCom:       strReq,
-    qCom:       numStr,
-    vUnCom:     numStr,
+    qCom:       quantityOrUnitPrice,
+    vUnCom:     quantityOrUnitPrice,
     vProd:      numStr,
     cEANTrib:   coerceStr.optional(),
     cBarraTrib: coerceStr.optional(),
     uTrib:      strOpt,
-    qTrib:      numStr.optional(),
-    vUnTrib:    numStr.optional(),
+    qTrib:      quantityOrUnitPrice.optional(),
+    vUnTrib:    quantityOrUnitPrice.optional(),
     vFrete:     numStr.optional(),
     vSeg:       numStr.optional(),
     vDesc:      numStr.optional(),
@@ -391,61 +398,9 @@ export type DetItem   = z.infer<typeof DetSchema>
 export function validateNFe(
   raw: unknown
 ): { success: true } | { success: false; error: string } {
-
-  const rawObj = raw as Record<string, unknown>
-
-  console.group('[validateNFe] ── Iniciando validação ──')
-  console.log('Campos raiz:', Object.keys(rawObj))
-
-  // ─── Debug det ────────────────────────────────────────────────
-  const det = rawObj['det']
-  console.log(
-    'det → tipo:', typeof det,
-    '| isArray:', Array.isArray(det),
-    Array.isArray(det) ? `| length: ${(det as unknown[]).length}` : ''
-  )
-
-  const detItems: unknown[] = Array.isArray(det)
-    ? (det as unknown[])
-    : det !== undefined ? [det] : []
-
-  detItems.forEach((item, i) => {
-    const r = DetSchema.safeParse(item)
-    if (r.success) {
-      console.log(`  det[${i}] ✅ OK → nItem: ${r.data['@_nItem']}, xProd: ${r.data.prod.xProd}`)
-    } else {
-      console.error(`  det[${i}] ❌ FALHOU`)
-      r.error.issues.forEach((issue: z.core.$ZodIssue) => {
-        console.error(
-          `    campo: ${issue.path.join('.')} | erro: ${issue.message} | recebido:`,
-          issue.path.reduce((obj: unknown, key: PropertyKey) => {
-            if (obj && typeof obj === 'object')
-              return (obj as Record<string, unknown>)[String(key)]
-            return undefined
-          }, item)
-        )
-      })
-      console.error(`  det[${i}] valor completo:`, JSON.stringify(item, null, 2))
-    }
-  })
-
-  // ─── Debug seções principais ───────────────────────────────────
-  const sections = ['ide', 'emit', 'dest', 'total', 'transp', 'cobr', 'pag', 'infRespTec'] as const
-  sections.forEach(section => {
-    const val = rawObj[section]
-    if (val === undefined) console.warn(`  ${section} → ausente`)
-    else                   console.log(`  ${section} → presente`)
-  })
-
   const result = NFeSchema.safeParse(raw)
-  console.groupEnd()
 
   if (result.success) return { success: true }
-
-  console.error('[validateNFe] ❌ Todos os erros:')
-  result.error.issues.forEach((issue: z.core.$ZodIssue, i: number) => {
-    console.error(`  [${i}] path: ${issue.path.join('.')} | ${issue.message}`)
-  })
 
   const messages = result.error.issues.map((issue: z.core.$ZodIssue) => {
     const path = issue.path.join('.')

@@ -1,19 +1,20 @@
-import { defineConfig, loadEnv, type PluginOption } from 'vite'
+import { defineConfig, type PluginOption } from 'vite'
 import react                                          from '@vitejs/plugin-react-swc'
+import tailwindcss                                    from '@tailwindcss/vite'
 import tsconfigPaths                                  from 'vite-tsconfig-paths'
 import { visualizer }                                 from 'rollup-plugin-visualizer'
 import path                                           from 'path'
 
 export default defineConfig(({ mode }) => {
 
-  const env      = loadEnv(mode, process.cwd(), '')
-  const isAnalyze = process.env.npm_lifecycle_event === 'analyze'
+  const isAnalyze = mode === 'analyze'
 
   return {
 
     /* ─── Plugins ───────────────────────────────────────────── */
     plugins: [
       react(),
+      tailwindcss(),
 
       tsconfigPaths({
         projects: ['./tsconfig.app.json'],
@@ -21,7 +22,7 @@ export default defineConfig(({ mode }) => {
 
       isAnalyze && (visualizer({
         filename:   './dist/stats.html',
-        open:       true,
+        open:       false,
         gzipSize:   true,
         brotliSize: true,
         template:   'treemap',
@@ -44,19 +45,6 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       open:       false,
 
-      proxy: {
-        '/api': {
-          target:      env.VITE_API_BASE_URL || 'http://localhost:3000',
-          changeOrigin: true,
-          secure:      false,
-          rewrite:     (path) => path.replace(/^\/api/, ''),
-          configure:   (proxy) => {
-            proxy.on('error', (err) => {
-              console.error('[vite proxy] erro:', err.message)
-            })
-          },
-        },
-      },
     },
 
 
@@ -88,9 +76,6 @@ export default defineConfig(({ mode }) => {
             if (id.includes('node_modules/react/')  ||
                 id.includes('node_modules/react-dom/')) {
               return 'vendor-react'
-            }
-            if (id.includes('node_modules')) {
-              return 'vendor-misc'
             }
             if (id.includes('/src/utils/')) {
               return 'utils'

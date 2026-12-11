@@ -1,6 +1,7 @@
 /* ─── Preview em tela ─────────────────────────────────────────── */
 .thermal-wrapper {
-  width:         288px;
+  width:         100%;
+  max-width:     288px;
   margin:        0 auto;
   padding:       8px;
   font-family:   'Courier New', Courier, monospace;
@@ -10,6 +11,13 @@
   border-radius: 8px;
   font-size:     9px;
   line-height:   1.4;
+}
+
+@media screen {
+  .thermal-value {
+    min-width:    0;
+    overflow-wrap: anywhere;
+  }
 }
 
 .thermal-company-name    { font-size: 12px; font-weight: bold; display: block; text-align: center; }
@@ -73,25 +81,29 @@
 @media print {
 
   /* ─── Tamanho e margens da página ─────────────────────────── */
-  @page {
+  @page thermal {
     size:   80mm auto;
     margin: 0;          /* ← elimina cabeçalho/rodapé do browser */
   }
 
+  #thermal-print-root {
+    page: thermal;
+  }
+
   /* ─── Oculta tudo — visibility preserva espaço no layout
          mas torna invisível para impressão                ─────── */
-  body * {
+  body:has(#thermal-print-root) * {
     visibility: hidden !important;
   }
 
   /* ─── Revela só o bloco térmico e seus filhos ─────────────── */
-  #thermal-print-root,
-  #thermal-print-root * {
+  body:has(#thermal-print-root) #thermal-print-root,
+  body:has(#thermal-print-root) #thermal-print-root * {
     visibility: visible !important;
   }
 
   /* ─── Posiciona o bloco no topo da folha ──────────────────── */
-  #thermal-print-root {
+  body:has(#thermal-print-root) #thermal-print-root {
     position:          fixed !important;
     top:               0 !important;
     left:              0 !important;
@@ -114,7 +126,7 @@
   }
 
   /* ─── Cores exatas na impressão ───────────────────────────── */
-  #thermal-print-root * {
+  body:has(#thermal-print-root) #thermal-print-root * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust:         exact !important;
   }
@@ -176,6 +188,4 @@
   .thermal-watermark { text-align: center !important; font-size: 8px !important; font-weight: bold !important; color: #cc0000 !important; border: 1px solid #cc0000 !important; padding: 1mm !important; margin: 1mm 0 !important; }
   .thermal-footer    { text-align: center !important; font-size: 7px !important; margin-top: 2mm !important; }
 
-  .thermal-page-break { page-break-after: always !important; }
-  .no-print           { display: none !important; }
 }

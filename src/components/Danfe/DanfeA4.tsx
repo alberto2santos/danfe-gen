@@ -7,17 +7,19 @@ import {
 import type { NFeDados } from '@/types/nfe.types'
 import type { CompanyConfig } from '@/types/company.types'
 import {
-  formatCurrency, formatNumber, formatQuantity,
+  formatCurrency, formatNumber, formatQuantity, formatUnitValue,
   formatDate, formatDateTime, formatAccessKey,
   formatModalFrete, formatCRT, formatAmbiente,
   formatTipoNFe, formatFinalidade,
 } from '@/utils/formatters'
 import { encodeCode128C, calcBarcodeWidth } from '@/utils/code128'
 import { buildQrMatrix } from '@/utils/qrCodeSvg'
+import { getNFeDocumentStatus, getNFeStatusLabel, getNFeWatermark } from '@/utils/nfeStatus'
 import {
   PAGE, CONTENT_W, FONT, ROW_H, COLOR, BORDER,
-  PRODUCT_COLS, PRODUCT_DESC_W, PRODUCTS_PER_PAGE,
+  PRODUCT_COLS, PRODUCT_DESC_W,
 } from '@/utils/danfeLayout'
+import { paginateProductRows } from '@/utils/danfePagination'
 
 /* ─── Registro da fonte Inter ─────────────────────────────────── */
 Font.register({
@@ -302,7 +304,7 @@ function ProdutosTable({
           <Text style={[s.tableCell, { width: PRODUCT_COLS.cfop, fontSize: FONT.small, textAlign: 'center' }]}>{p.CFOP}</Text>
           <Text style={[s.tableCell, { width: PRODUCT_COLS.unit, fontSize: FONT.small, textAlign: 'center' }]}>{p.uCom}</Text>
           <Text style={[s.tableCell, { width: PRODUCT_COLS.qty, fontSize: FONT.small, textAlign: 'right' }]}>{formatQuantity(p.qCom)}</Text>
-          <Text style={[s.tableCell, { width: PRODUCT_COLS.vUnit, fontSize: FONT.small, textAlign: 'right' }]}>{formatNumber(p.vUnCom)}</Text>
+          <Text style={[s.tableCell, { width: PRODUCT_COLS.vUnit, fontSize: FONT.small, textAlign: 'right' }]}>{formatUnitValue(p.vUnCom)}</Text>
           <Text style={[s.tableCell, { width: PRODUCT_COLS.vTotal, fontSize: FONT.small, textAlign: 'right', borderRightWidth: 0, fontWeight: 700 }]}>{formatCurrency(p.vProd)}</Text>
         </View>
       ))}
@@ -400,6 +402,47 @@ function TransporteBlock({ nfe }: { nfe: NFeDados }) {
         <Cell label="Peso Bruto" value={tr.pesoB ? formatNumber(tr.pesoB, 3) : '—'} flex={1} noLeft noTop />
         <Cell label="Peso Líq." value={tr.pesoL ? formatNumber(tr.pesoL, 3) : '—'} flex={1} noLeft noTop />
       </View>
+      {tr.volumes && tr.volumes.length > 0 && (
+        <View>
+          <SectionHeader title="Detalhamento dos Volumes" />
+          {tr.volumes.map((volume, index) => (
+            <View key={`${volume.nVol ?? 'volume'}-${index}`} style={s.row} wrap={false}>
+              <Cell label={`Volume ${index + 1}`} value={volume.nVol ?? '—'} flex={1} />
+              <Cell label="Quantidade" value={volume.qVol ?? '—'} flex={1} noLeft />
+              <Cell label="Espécie" value={volume.esp ?? '—'} flex={2} noLeft />
+              <Cell label="Marca" value={volume.marca ?? '—'} flex={2} noLeft />
+              <Cell label="Peso Bruto" value={volume.pesoB ? formatNumber(volume.pesoB, 3) : '—'} flex={1} noLeft />
+              <Cell label="Peso Líquido" value={volume.pesoL ? formatNumber(volume.pesoL, 3) : '—'} flex={1} noLeft />
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  )
+}
+
+function CobrancaBlock({ nfe }: { nfe: NFeDados }) {
+  const billing = nfe.cobr
+  if (!billing?.fat && !billing?.dup?.length) return null
+
+  return (
+    <View>
+      <SectionHeader title="Fatura / Duplicatas" />
+      {billing.fat && (
+        <View style={s.row} wrap={false}>
+          <Cell label="Fatura" value={billing.fat.nFat ?? '—'} flex={1} />
+          <Cell label="Valor Original" value={billing.fat.vOrig !== undefined ? formatCurrency(billing.fat.vOrig) : '—'} flex={1} noLeft />
+          <Cell label="Desconto" value={billing.fat.vDesc !== undefined ? formatCurrency(billing.fat.vDesc) : '—'} flex={1} noLeft />
+          <Cell label="Valor Líquido" value={billing.fat.vLiq !== undefined ? formatCurrency(billing.fat.vLiq) : '—'} flex={1} noLeft />
+        </View>
+      )}
+      {billing.dup?.map((duplicate, index) => (
+        <View key={`${duplicate.nDup}-${index}`} style={s.row} wrap={false}>
+          <Cell label="Duplicata" value={duplicate.nDup} flex={1} />
+          <Cell label="Vencimento" value={formatDate(duplicate.dVenc)} flex={1} noLeft />
+          <Cell label="Valor" value={formatCurrency(duplicate.vDup)} flex={1} noLeft />
+        </View>
+      ))}
     </View>
   )
 }
@@ -426,11 +469,12 @@ function InfAdicBlock({ nfe }: { nfe: NFeDados }) {
 
 /* ─── Cabeçalho ───────────────────────────────────────────────── */
 function DanfeHeader({
-  nfe, config, pageNumber, totalPages,
+  nfe, config,
 }: {
-  nfe: NFeDados; config: CompanyConfig; pageNumber: number; totalPages: number
+  nfe: NFeDados; config: CompanyConfig
 }) {
   const e = nfe.emitente
+  const status = getNFeDocumentStatus(nfe.tpAmb, nfe.cStat)
   return (
     <View>
       <View style={{
@@ -506,10 +550,6 @@ function DanfeHeader({
             <Text style={s.label}>Série</Text>
             <Text style={s.value}>{nfe.serie}</Text>
           </View>
-          <View>
-            <Text style={s.label}>Folha</Text>
-            <Text style={s.value}>{pageNumber} / {totalPages}</Text>
-          </View>
         </View>
       </View>
 
@@ -555,7 +595,7 @@ function DanfeHeader({
         borderStyle: 'solid',
       }}>
         <Cell label="Natureza da Operação" value={nfe.natOp} flex={2} />
-        <Cell label="Protocolo de Autorização" value="(ver SEFAZ)" flex={2} noLeft />
+        <Cell label="Status do Protocolo" value={getNFeStatusLabel(status)} flex={2} noLeft />
         <Cell label="Data e Hora de Emissão" value={formatDateTime(nfe.dhEmi)} width={90} noLeft />
       </View>
 
@@ -564,7 +604,7 @@ function DanfeHeader({
         <Barcode128 digits={nfe.chNFe} height={ROW_H.barcode - 16} />
       </View>
 
-      {nfe.tpAmb === '2' && (
+      {status !== 'authorized' && (
         <View style={{
           borderTopWidth: 0,
           borderRightWidth: BORDER.thin,
@@ -577,7 +617,7 @@ function DanfeHeader({
           alignItems: 'center',
         }}>
           <Text style={[s.valueBold, { color: '#cc0000', fontSize: 7 }]}>
-            SEM VALOR FISCAL — AMBIENTE DE HOMOLOGAÇÃO
+            {getNFeStatusLabel(status)}
           </Text>
         </View>
       )}
@@ -673,14 +713,8 @@ interface DanfeA4Props {
 }
 
 export function DanfeA4({ nfe, config }: DanfeA4Props) {
-  const chunks: { start: number; end: number }[] = []
-  let i = 0
-  while (i < nfe.produtos.length) {
-    chunks.push({ start: i, end: i + PRODUCTS_PER_PAGE })
-    i += PRODUCTS_PER_PAGE
-  }
-  if (chunks.length === 0) chunks.push({ start: 0, end: 0 })
-  const totalPages = chunks.length
+  const watermark = getNFeWatermark(getNFeDocumentStatus(nfe.tpAmb, nfe.cStat))
+  const chunks = paginateProductRows(nfe.produtos)
 
   return (
     <Document
@@ -694,13 +728,24 @@ export function DanfeA4({ nfe, config }: DanfeA4Props) {
       {chunks.map((chunk, pageIdx) => (
         <Page key={pageIdx} size="A4" style={s.page} wrap>
 
-          {nfe.tpAmb === '2' && (
-            <Text style={s.watermark} fixed>SEM VALOR FISCAL</Text>
+          <Text
+            fixed
+            style={{
+              position: 'absolute',
+              bottom: PAGE.marginBottom / 2,
+              right: PAGE.marginRight,
+              fontSize: FONT.label,
+              color: COLOR.label,
+            }}
+            render={({ pageNumber, totalPages }) => `Página ${pageNumber} / ${totalPages}`}
+          />
+
+          {watermark && (
+            <Text style={s.watermark} fixed>{watermark}</Text>
           )}
 
           <DanfeHeader
             nfe={nfe} config={config}
-            pageNumber={pageIdx + 1} totalPages={totalPages}
           />
 
           {pageIdx === 0 && <DestinatarioBlock nfe={nfe} />}
@@ -712,9 +757,10 @@ export function DanfeA4({ nfe, config }: DanfeA4Props) {
             showHeader
           />
 
-          {pageIdx === totalPages - 1 && (
+          {pageIdx === chunks.length - 1 && (
             <>
               <TotaisBlock nfe={nfe} />
+              <CobrancaBlock nfe={nfe} />
               <TransporteBlock nfe={nfe} />
               <InfAdicBlock nfe={nfe} />
               <DanfeFooter nfe={nfe as NFeDados & { qrCode?: string }} />

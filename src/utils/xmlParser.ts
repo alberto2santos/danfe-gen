@@ -1,16 +1,134 @@
 import type {
   NFeDados, NFeEmitente, NFeDestinatario,
-  NFeProduto, NFeTotais, NFeTransporte,
+  NFeDecimal, NFeProduto, NFeTotais, NFeTransporte, NFeVolume,
 } from '@/types/nfe.types'
-import type { NFeRaw } from '@/schemas/nfeSchema'
+import { XMLParser, XMLValidator } from 'fast-xml-parser'
+import { validateNFe, type NFeRaw } from '@/schemas/nfeSchema'
 import { formatCNPJ, formatCPF, formatCEP, formatPhone } from '@/utils/formatters'
+import type { ParseResult } from '@/types/nfe.types'
+
+const MAX_XML_BYTES = 1_048_576
+const MAX_XML_DEPTH = 64
+
+function exceedsXmlDepth(xml: string): boolean {
+  let depth = 0
+  let index = 0
+
+  while (index < xml.length) {
+    if (xml[index] !== '<') {
+      index++
+      continue
+    }
+
+    if (xml.startsWith('<!--', index)) {
+      const end = xml.indexOf('-->', index + 4)
+      if (end === -1) return false
+      index = end + 3
+      continue
+    }
+    if (xml.startsWith('<![CDATA[', index)) {
+      const end = xml.indexOf(']]>', index + 9)
+      if (end === -1) return false
+      index = end + 3
+      continue
+    }
+    if (xml.startsWith('<?', index)) {
+      const end = xml.indexOf('?>', index + 2)
+      if (end === -1) return false
+      index = end + 2
+      continue
+    }
+
+    let end = index + 1
+    let quote = ''
+    while (end < xml.length) {
+      const char = xml[end]!
+      if (quote) {
+        if (char === quote) quote = ''
+      } else if (char === '"' || char === "'") {
+        quote = char
+      } else if (char === '>') {
+        break
+      }
+      end++
+    }
+    if (end >= xml.length) return false
+
+    const token = xml.slice(index + 1, end).trim()
+    if (!token.startsWith('!')) {
+      if (token.startsWith('/')) {
+        depth--
+      } else if (!token.endsWith('/')) {
+        depth++
+        if (depth > MAX_XML_DEPTH) return true
+      }
+    }
+    index = end + 1
+  }
+
+  return false
+}
+
+export function parseNFeXml(xmlText: string): ParseResult {
+  if (new TextEncoder().encode(xmlText).byteLength > MAX_XML_BYTES) {
+    return { success: false, error: 'XML excede o limite de 1 MB.' }
+  }
+
+  const xml = xmlText.replace(/^\uFEFF/, '')
+  if (/<!DOCTYPE/i.test(xml)) {
+    return { success: false, error: 'XML com declaração DOCTYPE não é permitido.' }
+  }
+  if (exceedsXmlDepth(xml)) {
+    return { success: false, error: `XML excede a profundidade máxima de ${MAX_XML_DEPTH} níveis.` }
+  }
+
+  const validationResult = XMLValidator.validate(xml)
+  if (validationResult !== true) {
+    return { success: false, error: 'XML malformado. Verifique a estrutura do arquivo.' }
+  }
+
+  const parser = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: '@_',
+    parseTagValue: false,
+    parseAttributeValue: false,
+    trimValues: true,
+    processEntities: false,
+    isArray: tagName => ['det', 'vol', 'dup', 'autXML'].includes(tagName),
+  })
+  const raw = parser.parse(xml)
+  const nfeNode = raw?.nfeProc?.NFe?.infNFe ?? raw?.NFe?.infNFe ?? null
+
+  if (!nfeNode) {
+    return {
+      success: false,
+      error: 'XML inválido: estrutura de NF-e não encontrada. Verifique se o arquivo é um XML de NF-e válido.',
+    }
+  }
+
+  const result = validateNFe(nfeNode)
+  if (!result.success) {
+    return { success: false, error: `XML com campos obrigatórios ausentes: ${result.error}` }
+  }
+
+  const protocol = raw?.nfeProc?.protNFe?.infProt
+  const chNFe = String(
+    protocol?.chNFe ??
+    String(nfeNode?.['@_Id'] ?? '').replace(/^NFe/, '')
+  )
+
+  return {
+    success: true,
+    data: extractNFe(nfeNode as NFeRaw, chNFe, protocol?.cStat),
+  }
+}
 
 /* ============================================================
    extractNFe
    Converte o objeto raw (já validado pelo Zod) no tipo NFeDados
    normalizado e tipado que o restante da aplicação consome.
    ============================================================ */
-export function extractNFe(raw: NFeRaw, chNFe: string): NFeDados {
+export function extractNFe(raw: NFeRaw, chNFe: string, cStat?: string): NFeDados {
   return {
     // ─── Identificação ─────────────────────────────────────
     chNFe:    String(chNFe).replace(/\D/g, ''),  // ✅ String() blindagem extra
@@ -22,6 +140,7 @@ export function extractNFe(raw: NFeRaw, chNFe: string): NFeDados {
     tpNF:     raw.ide.tpNF,
     tpEmis:   raw.ide.tpEmis,
     tpAmb:    raw.ide.tpAmb,
+    cStat,
     finNFe:   raw.ide.finNFe,
     cMunFG:   raw.ide.cMunFG,
 
@@ -44,14 +163,14 @@ export function extractNFe(raw: NFeRaw, chNFe: string): NFeDados {
     cobr: raw.cobr ? {
       fat: raw.cobr.fat ? {
         nFat:  raw.cobr.fat.nFat  ? String(raw.cobr.fat.nFat)  : undefined,
-        vOrig: raw.cobr.fat.vOrig !== undefined ? Number(raw.cobr.fat.vOrig) : undefined,
-        vDesc: raw.cobr.fat.vDesc !== undefined ? Number(raw.cobr.fat.vDesc) : undefined,
-        vLiq:  raw.cobr.fat.vLiq  !== undefined ? Number(raw.cobr.fat.vLiq)  : undefined,
+        vOrig: raw.cobr.fat.vOrig,
+        vDesc: raw.cobr.fat.vDesc,
+        vLiq:  raw.cobr.fat.vLiq,
       } : undefined,
       dup: raw.cobr.dup?.map(d => ({
         nDup:  String(d.nDup),
         dVenc: d.dVenc,
-        vDup:  Number(d.vDup),
+        vDup:  d.vDup,
       })),
     } : undefined,
 
@@ -116,16 +235,16 @@ function extractProduto(det: NFeRaw['det'][number]): NFeProduto {
 
   const CST   = icmsBlock?.CST   ? String(icmsBlock.CST)   : undefined
   const CSOSN = icmsBlock?.CSOSN ? String(icmsBlock.CSOSN) : undefined
-  const pICMS = icmsBlock?.pICMS ? Number(icmsBlock.pICMS) : undefined
-  const vICMS = icmsBlock?.vICMS ? Number(icmsBlock.vICMS) : undefined
+  const pICMS = decimalValue(icmsBlock?.pICMS)
+  const vICMS = decimalValue(icmsBlock?.vICMS)
 
   // ─── Extrai IPI ──────────────────────────────────────────
   const ipiBlock = imp?.IPI
     ? Object.values(imp.IPI)[0] as Record<string, unknown>
     : undefined
 
-  const pIPI = ipiBlock?.pIPI ? Number(ipiBlock.pIPI) : undefined
-  const vIPI = ipiBlock?.vIPI ? Number(ipiBlock.vIPI) : undefined
+  const pIPI = decimalValue(ipiBlock?.pIPI)
+  const vIPI = decimalValue(ipiBlock?.vIPI)
 
   return {
     nItem:    Number(det['@_nItem']),
@@ -135,9 +254,9 @@ function extractProduto(det: NFeRaw['det'][number]): NFeProduto {
     NCM:      String(p.NCM),
     CFOP:     String(p.CFOP),
     uCom:     String(p.uCom),
-    qCom:     Number(p.qCom),
-    vUnCom:   Number(p.vUnCom),
-    vProd:    Number(p.vProd),
+    qCom:     p.qCom,
+    vUnCom:   p.vUnCom,
+    vProd:    p.vProd,
     xPed:     p.xPed     ? String(p.xPed)     : undefined,
     nItemPed: p.nItemPed ? String(p.nItemPed) : undefined,
     CST,
@@ -153,25 +272,38 @@ function extractProduto(det: NFeRaw['det'][number]): NFeProduto {
 function extractTotais(total: NFeRaw['total']): NFeTotais {
   const t = total.ICMSTot
   return {
-    vBC:      Number(t.vBC),
-    vICMS:    Number(t.vICMS),
-    vIPI:     t.vIPI    !== undefined ? Number(t.vIPI)    : undefined,
-    vPIS:     Number(t.vPIS),
-    vCOFINS:  Number(t.vCOFINS),
-    vProd:    Number(t.vProd),
-    vFrete:   t.vFrete  !== undefined ? Number(t.vFrete)  : undefined,
-    vSeg:     t.vSeg    !== undefined ? Number(t.vSeg)    : undefined,
-    vDesc:    t.vDesc   !== undefined ? Number(t.vDesc)   : undefined,
-    vOutro:   t.vOutro  !== undefined ? Number(t.vOutro)  : undefined,
-    vNF:      Number(t.vNF),
-    vTotTrib: t.vTotTrib !== undefined ? Number(t.vTotTrib) : undefined,
+    vBC:      t.vBC,
+    vICMS:    t.vICMS,
+    vIPI:     t.vIPI,
+    vPIS:     t.vPIS,
+    vCOFINS:  t.vCOFINS,
+    vProd:    t.vProd,
+    vFrete:   t.vFrete,
+    vSeg:     t.vSeg,
+    vDesc:    t.vDesc,
+    vOutro:   t.vOutro,
+    vNF:      t.vNF,
+    vTotTrib: t.vTotTrib,
   }
+}
+
+function decimalValue(value: unknown): NFeDecimal | undefined {
+  if (typeof value !== 'string' && typeof value !== 'number') return undefined
+  return String(value)
 }
 
 /* ─── Transporte ──────────────────────────────────────────────── */
 function extractTransporte(transp: NonNullable<NFeRaw['transp']>): NFeTransporte {
   const tr  = transp.transporta
   const vol = transp.vol?.[0]
+  const volumes: NFeVolume[] | undefined = transp.vol?.map(item => ({
+    qVol: item.qVol,
+    esp: item.esp,
+    marca: item.marca,
+    nVol: item.nVol,
+    pesoL: item.pesoL,
+    pesoB: item.pesoB,
+  }))
 
   return {
     modFrete: transp.modFrete,
@@ -182,10 +314,11 @@ function extractTransporte(transp: NonNullable<NFeRaw['transp']>): NFeTransporte
     xMun:     tr?.xMun,
     UF:       tr?.UF,
     placa:    transp.veicTransp?.placa,
-    qVol:     vol?.qVol  !== undefined ? Number(vol.qVol)  : undefined,
+    qVol:     vol?.qVol,
     esp:      vol?.esp,
     marca:    vol?.marca,
-    pesoL:    vol?.pesoL !== undefined ? Number(vol.pesoL) : undefined,
-    pesoB:    vol?.pesoB !== undefined ? Number(vol.pesoB) : undefined,
+    pesoL:    vol?.pesoL,
+    pesoB:    vol?.pesoB,
+    volumes,
   }
 }

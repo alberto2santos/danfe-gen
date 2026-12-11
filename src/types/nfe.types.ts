@@ -35,6 +35,8 @@ export interface NFeDestinatario {
   indIEDest?: number | undefined
 }
 
+export type NFeDecimal = string
+
 export interface NFeProduto {
   nItem:     number
   cProd:     string
@@ -43,32 +45,41 @@ export interface NFeProduto {
   NCM:       string
   CFOP:      string
   uCom:      string
-  qCom:      number
-  vUnCom:    number
-  vProd:     number
+  qCom:      NFeDecimal
+  vUnCom:    NFeDecimal
+  vProd:     NFeDecimal
   xPed?:     string | undefined
   nItemPed?: string | undefined
   CST?:      string | undefined
   CSOSN?:    string | undefined
-  pICMS?:    number | undefined
-  vICMS?:    number | undefined
-  pIPI?:     number | undefined
-  vIPI?:     number | undefined
+  pICMS?:    NFeDecimal | undefined
+  vICMS?:    NFeDecimal | undefined
+  pIPI?:     NFeDecimal | undefined
+  vIPI?:     NFeDecimal | undefined
 }
 
 export interface NFeTotais {
-  vBC:       number
-  vICMS:     number
-  vIPI?:     number | undefined
-  vPIS:      number
-  vCOFINS:   number
-  vProd:     number
-  vFrete?:   number | undefined
-  vSeg?:     number | undefined
-  vDesc?:    number | undefined
-  vOutro?:   number | undefined
-  vNF:       number
-  vTotTrib?: number | undefined
+  vBC:       NFeDecimal
+  vICMS:     NFeDecimal
+  vIPI?:     NFeDecimal | undefined
+  vPIS:      NFeDecimal
+  vCOFINS:   NFeDecimal
+  vProd:     NFeDecimal
+  vFrete?:   NFeDecimal | undefined
+  vSeg?:     NFeDecimal | undefined
+  vDesc?:    NFeDecimal | undefined
+  vOutro?:   NFeDecimal | undefined
+  vNF:       NFeDecimal
+  vTotTrib?: NFeDecimal | undefined
+}
+
+export interface NFeVolume {
+  qVol?: NFeDecimal | undefined
+  esp?: string | undefined
+  marca?: string | undefined
+  nVol?: string | undefined
+  pesoL?: NFeDecimal | undefined
+  pesoB?: NFeDecimal | undefined
 }
 
 export interface NFeTransporte {
@@ -80,24 +91,25 @@ export interface NFeTransporte {
   xMun?:     string | undefined
   UF?:       string | undefined
   placa?:    string | undefined
-  qVol?:     number | undefined
+  qVol?:     NFeDecimal | undefined
   esp?:      string | undefined
   marca?:    string | undefined
-  pesoL?:    number | undefined
-  pesoB?:    number | undefined
+  pesoL?:    NFeDecimal | undefined
+  pesoB?:    NFeDecimal | undefined
+  volumes?:  NFeVolume[] | undefined
 }
 
 export interface NFeDupFat {
   nFat?:  string | undefined
-  vOrig?: number | undefined
-  vDesc?: number | undefined
-  vLiq?:  number | undefined
+  vOrig?: NFeDecimal | undefined
+  vDesc?: NFeDecimal | undefined
+  vLiq?:  NFeDecimal | undefined
 }
 
 export interface NFeDup {
   nDup:  string
   dVenc: string
-  vDup:  number
+  vDup:  NFeDecimal
 }
 
 export interface NFeCobr {
@@ -115,6 +127,7 @@ export interface NFeDados {
   tpNF:      string
   tpEmis?:   string | undefined
   tpAmb?:    string | undefined
+  cStat?:    string | undefined
   finNFe?:   string | undefined
   cMunFG?:   string | undefined
 
@@ -135,8 +148,6 @@ export interface NFeDados {
 export type AppStep    = 'upload' | 'preview' | 'download'
 export type DanfeFormat = 'a4' | 'thermal'
 
-export interface ParseResult {
-  success: boolean
-  data?:   NFeDados  | undefined
-  error?:  string    | undefined
-}
+export type ParseResult =
+  | { success: true; data: NFeDados }
+  | { success: false; error: string }

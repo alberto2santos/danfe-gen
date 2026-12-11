@@ -9,6 +9,8 @@ import {
   formatModalFrete,
   formatQuantity,
   formatNumber,
+  formatUnitValue,
+  isPositiveDecimal,
 }                              from '@/utils/formatters'
 import { encodeCode128C, calcBarcodeWidth, type Bar } from '@/utils/code128'
 
@@ -198,7 +200,7 @@ export function DanfeThermal({ nfe, config }: DanfeThermalProps) {
                     {p.xProd}
                   </td>
                   <td className="col-num">{formatQuantity(p.qCom)} {p.uCom}</td>
-                  <td className="col-num">{formatNumber(p.vUnCom)}</td>
+                  <td className="col-num">{formatUnitValue(p.vUnCom)}</td>
                   <td className="col-num">{formatCurrency(p.vProd)}</td>
                 </tr>
               ))}
@@ -209,7 +211,7 @@ export function DanfeThermal({ nfe, config }: DanfeThermalProps) {
 
           {/* ─── Totais ────────────────────────────────────── */}
           <div className="thermal-totals" aria-label="Totais da nota fiscal">
-            {t.vDesc !== undefined && t.vDesc > 0 && (
+            {t.vDesc !== undefined && isPositiveDecimal(t.vDesc) && (
               <div className="thermal-total-line">
                 <span>Desconto</span>
                 <span>- {formatCurrency(t.vDesc)}</span>
@@ -217,14 +219,14 @@ export function DanfeThermal({ nfe, config }: DanfeThermalProps) {
             )}
 
             {/* ✅ tr pode ser undefined — usa optional chaining */}
-            {t.vFrete !== undefined && t.vFrete > 0 && (
+            {t.vFrete !== undefined && isPositiveDecimal(t.vFrete) && (
               <div className="thermal-total-line">
                 <span>Frete ({formatModalFrete(tr?.modFrete ?? '9')})</span>
                 <span>{formatCurrency(t.vFrete)}</span>
               </div>
             )}
 
-            {t.vIPI !== undefined && t.vIPI > 0 && (
+            {t.vIPI !== undefined && isPositiveDecimal(t.vIPI) && (
               <div className="thermal-total-line">
                 <span>IPI</span>
                 <span>{formatCurrency(t.vIPI)}</span>

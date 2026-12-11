@@ -1,24 +1,6 @@
 export type LogoPosition = 'left' | 'center' | 'right'
 
-export type ErpProvider =
-  | 'none'
-  | 'bling'
-  | 'omie'
-  | 'tiny'
-  | 'totvs'
-  | 'contaazul'
-
 /* ─── Email Send Config ───────────────────────────────────────── */
-export interface EmailSendConfig {
-  enabled:         boolean
-  fromName:        string   // nome exibido no remetente
-  fromEmail:       string   // domínio verificado no Resend
-  replyTo:         string   // e-mail de resposta
-  defaultTo:       string   // destino padrão se XML não tiver e-mail
-  subjectTemplate: string   // suporta {{nNF}}, {{emitente}}, {{serie}}
-  bodyTemplate:    string   // HTML — vazio = usa template padrão
-}
-
 /* ─── Company Config ──────────────────────────────────────────── */
 export interface CompanyConfig {
   // Schema version — permite migração futura
@@ -41,12 +23,6 @@ export interface CompanyConfig {
   showLogo:      boolean
   showWatermark: boolean       // "SEM VALOR FISCAL" em homologação
 
-  // ERP
-  erpProvider:   ErpProvider
-  erpWebhookUrl: string
-
-  // Envio por e-mail via Resend
-  emailSend:     EmailSendConfig
 }
 
 /* ─── Default config ──────────────────────────────────────────── */
@@ -65,16 +41,4 @@ export const DEFAULT_COMPANY_CONFIG: CompanyConfig = {
   showLogo:      true,
   showWatermark: false,
 
-  erpProvider:   'none',
-  erpWebhookUrl: '',
-
-  emailSend: {
-    enabled:         false,
-    fromName:        '',
-    fromEmail:       '',
-    replyTo:         '',
-    defaultTo:       '',
-    subjectTemplate: 'DANFE NF-e {{nNF}} — {{emitente}}',
-    bodyTemplate:    '',
-  },
 }

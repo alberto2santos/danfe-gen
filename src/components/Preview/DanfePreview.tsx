@@ -18,9 +18,8 @@ import {
 import { formatDate } from '@/utils/formatters'
 import { DanfeThermal } from '@/components/Danfe/DanfeThermal'
 import { useThermalPrint } from '@/hooks/useThermalPrint'
+import { getAccessKeyValidationNotice } from '@/utils/accessKeyValidator'
 import { usePdfGenerator } from '@/hooks/usePdfGenerator'
-
-const DEMO_KEY = import.meta.env.VITE_DEMO_KEY ?? 'demo-public-key-2024'
 
 /* ─── Seletor de formato ──────────────────────────────────────── */
 interface FormatSelectorProps {
@@ -120,9 +119,12 @@ export function DanfePreview() {
   const [isGenerating, setIsGenerating] = useState(false)
   const [showAllSections, setShowAllSections] = useState(false)
 
-  const canShare = typeof navigator !== 'undefined' && !!navigator.share
-
-  const { generateA4 } = usePdfGenerator()
+  const {
+    generateA4,
+    shareA4,
+    error: pdfError,
+    isGenerating: isPdfGenerating,
+  } = usePdfGenerator()
   const { print } = useThermalPrint()
 
   /* ─── Download PDF ────────────────────────────────────────── */
@@ -133,107 +135,21 @@ export function DanfePreview() {
       if (format === 'thermal') {
         await print()
       } else {
-        try {
-          await generateA4(nfe, config)
-          goDownload()
-        } catch {
-          // Fallback — API
-          const res = await fetch('/api/generate-pdf', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-danfegen-key': DEMO_KEY,
-            },
-            body: JSON.stringify({ mode: 'single', nfeData: nfe, config }),
-          })
-          if (!res.ok) throw new Error(`API erro ${res.status}`)
-          const blob = await res.blob()
-          const url = URL.createObjectURL(blob)
-          const link = document.createElement('a')
-          link.href = url
-          link.download = `DANFE-NF${String(nfe.nNF).padStart(9, '0')}-${nfe.serie}.pdf`
-          link.click()
-          URL.revokeObjectURL(url)
-          goDownload()
-        }
+        await generateA4(nfe, config)
+        goDownload()
       }
     } catch {
-      window.print()
+      return
     } finally {
       setIsGenerating(false)
     }
   }, [nfe, format, config, print, generateA4, goDownload])
 
-  /* ─── Compartilhar via Web Share API ─────────────────────── */
+  /* ─── Compartilhar PDF local ─────────────────────────────── */
   const handleShare = useCallback(async () => {
     if (!nfe) return
-    setIsGenerating(true)
-
-    const pdfName = `DANFE-NF${String(nfe.nNF).padStart(9, '0')}-${nfe.serie}.pdf`
-
-    try {
-      // Tenta gerar via API (funciona em produção / vercel dev)
-      const res = await fetch('/api/generate-pdf', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-danfegen-key': DEMO_KEY,
-        },
-        body: JSON.stringify({ mode: 'single', nfeData: nfe, config }),
-      })
-
-      if (!res.ok) throw new Error(`API erro ${res.status}`)
-
-      const blob = await res.blob()
-      const file = new File([blob], pdfName, { type: 'application/pdf' })
-
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({
-          title: `DANFE NF-e nº ${nfe.nNF}`,
-          text: `DANFE da NF-e nº ${nfe.nNF} — ${nfe.emitente.xNome}`,
-          files: [file],
-        })
-        return
-      }
-
-      if (navigator.share) {
-        await navigator.share({
-          title: `DANFE NF-e nº ${nfe.nNF}`,
-          text: `DANFE da NF-e nº ${nfe.nNF} — ${nfe.emitente.xNome}`,
-        })
-        return
-      }
-
-      // Fallback: download direto
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = pdfName
-      link.click()
-      URL.revokeObjectURL(url)
-
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') return
-
-      // ← API indisponível (dev local): gera PDF via generateA4 + share de texto
-      try {
-        if (navigator.share) {
-          await navigator.share({
-            title: `DANFE NF-e nº ${nfe.nNF}`,
-            text: `DANFE da NF-e nº ${nfe.nNF} — ${nfe.emitente.xNome}`,
-          })
-        } else {
-          // Sem share: gera o PDF e baixa
-          await generateA4(nfe, config)
-        }
-      } catch {
-        // AbortError do share — silencioso
-      }
-
-    } finally {
-      setIsGenerating(false)
-    }
-  }, [nfe, config, generateA4])
+    await shareA4(nfe, config)
+  }, [nfe, config, shareA4])
 
   /* ─── Enviar por e-mail (mailto:) ─────────────────────────── */
   const handleEmail = useCallback(() => {
@@ -248,8 +164,15 @@ export function DanfePreview() {
 
   if (!nfe) return null
 
+  const accessKeyNotice = getAccessKeyValidationNotice(nfe.chNFe)
+
   return (
     <div className="page-wrapper space-y-4 py-6 animate-fade-in">
+      {accessKeyNotice.warning && (
+        <div role="alert" aria-live="assertive" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+          {accessKeyNotice.warning}
+        </div>
+      )}
 
       {/* ─── Toolbar ──────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -326,28 +249,26 @@ export function DanfePreview() {
           </button>
 
           {/* ─── Compartilhar ─────────────────────────────── */}
-          {canShare && (
-            <button
-              type="button"
-              onClick={handleShare}
-              disabled={isGenerating}
-              aria-label="Compartilhar DANFE"
-              title="Compartilhar via WhatsApp, Telegram, etc."
-              className="
-                flex items-center gap-2 px-3 py-2.5 rounded-xl
-                text-sm font-medium
-                text-surface-600 dark:text-surface-300
-                bg-surface-100 dark:bg-surface-800
-                hover:bg-surface-200 dark:hover:bg-surface-700
-                border border-surface-200 dark:border-surface-700
-                transition-colors duration-150
-                disabled:opacity-60 disabled:cursor-not-allowed
-              "
-            >
-              <Share2 aria-hidden="true" size={15} strokeWidth={2} />
-              <span className="hidden sm:inline">Compartilhar</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleShare}
+            disabled={isGenerating || isPdfGenerating}
+            aria-label="Compartilhar DANFE ou baixar PDF se não houver suporte"
+            title="Compartilha o PDF quando suportado; caso contrário, baixa o arquivo"
+            className="
+              flex items-center gap-2 px-3 py-2.5 rounded-xl
+              text-sm font-medium
+              text-surface-600 dark:text-surface-300
+              bg-surface-100 dark:bg-surface-800
+              hover:bg-surface-200 dark:hover:bg-surface-700
+              border border-surface-200 dark:border-surface-700
+              transition-colors duration-150
+              disabled:opacity-60 disabled:cursor-not-allowed
+            "
+          >
+            <Share2 aria-hidden="true" size={15} strokeWidth={2} />
+            <span className="hidden sm:inline">Compartilhar</span>
+          </button>
 
           {/* ─── Enviar por E-mail ─────────────────────────── */}
           <button
@@ -373,6 +294,13 @@ export function DanfePreview() {
 
         </div>
       </div>
+
+      {pdfError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
+          {pdfError}
+        </div>
+      )}
+
 
       {/* ─── Dica de impressão térmica ────────────────────────── */}
       {format === 'thermal' && (
@@ -422,8 +350,8 @@ export function DanfePreview() {
             aria-expanded={showAllSections}
             aria-controls="danfe-extra-sections"
             className="
-              w-full flex items-center justify-center gap-2
-              py-2.5 rounded-xl text-xs font-medium
+              w-full max-w-full flex flex-wrap items-center justify-center gap-2
+              px-3 py-2.5 rounded-xl text-xs font-medium
               text-surface-500 dark:text-surface-400
               hover:bg-surface-100 dark:hover:bg-surface-900
               border border-surface-200 dark:border-surface-800
@@ -434,11 +362,13 @@ export function DanfePreview() {
               aria-hidden="true"
               size={14}
               strokeWidth={2}
-              className={`transition-transform duration-200 ${showAllSections ? 'rotate-180' : ''}`}
+              className={`shrink-0 transition-transform duration-200 ${showAllSections ? 'rotate-180' : ''}`}
             />
-            {showAllSections
-              ? 'Ocultar seções adicionais'
-              : 'Ver Transporte e Informações Adicionais'}
+            <span className="min-w-0 whitespace-normal break-words text-center leading-tight">
+              {showAllSections
+                ? 'Ocultar seções adicionais'
+                : 'Ver Transporte e Informações Adicionais'}
+            </span>
           </button>
         )}
       </div>

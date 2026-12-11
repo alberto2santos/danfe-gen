@@ -23,6 +23,39 @@ export function isValidAccessKey(raw: string): boolean {
   return digit === last
 }
 
+export interface AccessKeyValidationNotice {
+  warning: string | null
+  blocksGeneration: false
+}
+
+export function getAccessKeyValidationNotice(
+  raw: string | null | undefined,
+): AccessKeyValidationNotice {
+  if (!raw?.trim()) {
+    return {
+      warning: 'A chave de acesso está ausente. Confira o XML; ainda é possível gerar o DANFE.',
+      blocksGeneration: false,
+    }
+  }
+
+  const digits = raw.replace(/\D/g, '')
+  if (digits.length !== 44) {
+    return {
+      warning: 'A chave de acesso está malformada (deve ter 44 dígitos). Confira o XML; ainda é possível gerar o DANFE.',
+      blocksGeneration: false,
+    }
+  }
+
+  if (!isValidAccessKey(digits)) {
+    return {
+      warning: 'O dígito verificador da chave de acesso é inválido. Confira o XML; ainda é possível gerar o DANFE.',
+      blocksGeneration: false,
+    }
+  }
+
+  return { warning: null, blocksGeneration: false }
+}
+
 /* ─── Extrai campos da chave de acesso ────────────────────────── */
 export interface AccessKeyInfo {
   cUF:     string   // código da UF (2 dígitos)

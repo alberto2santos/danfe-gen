@@ -8,7 +8,7 @@ import {
 import {
   UploadCloud, FileText, AlertCircle,
   X, CheckCircle2, Archive, Info,
-  Trash2, Play,
+  Play, Download, FolderOpen,
 } from 'lucide-react'
 import { unzip }             from 'fflate'
 import { useNFe }            from '@/contexts/NFeContext'
@@ -21,7 +21,7 @@ import { useCompany }        from '@/contexts/CompanyContext'
 const MAX_SINGLE_BYTES = 1_048_576    // 1 MB  — XML único
 const MAX_ZIP_BYTES    = 52_428_800   // 50 MB — ZIP
 const MAX_UNZIP_BYTES  = 52_428_800   // 50 MB — proteção zip bomb
-const MAX_BATCH_ITEMS  = 10           // limite lote via ZIP
+const MAX_BATCH_ITEMS  = 50           // limite por lote
 const ACCEPTED_MIME    = 'text/xml,application/xml,application/zip,.zip'
 
 /* ─── Tipos  */
@@ -57,6 +57,7 @@ function formatBytes(n: number): string {
 /* ─── Componente  */
 export function UploadZone() {
   const inputRef                        = useRef<HTMLInputElement>(null)
+  const folderInputRef                  = useRef<HTMLInputElement>(null)
   const [dropState, setDropState]       = useState<DropState>('idle')
   const [localError, setLocalError]     = useState<string | null>(null)
   const [fileName, setFileName]         = useState<string | null>(null)
@@ -66,11 +67,16 @@ export function UploadZone() {
   const [selected, setSelected]         = useState<Set<string>>(new Set())
   const [isExtracting, setIsExtracting] = useState(false)
   const [batchStarted, setBatchStarted] = useState(false)
+  const [filenamePattern, setFilenamePattern] = useState('{serie}-{numero}-{emitente}')
+  const [outputMode, setOutputMode]     = useState<'zip' | 'merged'>('zip')
 
   const { state, parseStart, parseResult }                                          = useNFe()
   const { parse }                                                                   = useXmlParser()
   const { config }                                                                  = useCompany()
-  const { items, current, total, running, process: processBatch, reset: resetBatch } = useBatchProcessor()
+  const {
+    items, current, total, running, outputBlob, outputFilename,
+    process: processBatch, reset: resetBatch,
+  } = useBatchProcessor()
 
   /* ─── Reset completo  */
   const clearAll = useCallback(() => {
@@ -81,6 +87,8 @@ export function UploadZone() {
     setZipName(null)
     setSelected(new Set())
     setBatchStarted(false)
+    setFilenamePattern('{serie}-{numero}-{emitente}')
+    setOutputMode('zip')
     resetBatch()
   }, [resetBatch])
 
@@ -168,7 +176,8 @@ export function UploadZone() {
         if (!name.toLowerCase().endsWith('.xml') || bytes.byteLength === 0) continue
 
         const content = decoder.decode(bytes)
-        const isValid = isNFeXml(content)
+        const exceedsFileLimit = bytes.byteLength > MAX_SINGLE_BYTES
+        const isValid = !exceedsFileLimit && isNFeXml(content)
 
         // não usa condicional que gera string | undefined na prop
         // constrói o objeto com tipos explícitos para evitar exactOptionalPropertyTypes
@@ -179,7 +188,9 @@ export function UploadZone() {
           valid:  isValid,
           reason: isValid
             ? undefined
-            : content.includes('<!DOCTYPE')
+            : exceedsFileLimit
+              ? 'Arquivo excede o limite de 1 MB'
+              : content.includes('<!DOCTYPE')
               ? 'Rejeitado: contém DOCTYPE (possível XXE)'
               : 'Não é um XML de NF-e válido',
           // copia o buffer para garantir ArrayBuffer puro (resolve SharedArrayBuffer clash)
@@ -215,9 +226,69 @@ export function UploadZone() {
       setSelected(initialSel)
       setDropState('idle')
 
-    } catch (err) {
+    } catch {
       setLocalError('Erro ao extrair o ZIP. Verifique se o arquivo não está corrompido.')
-      console.error('[UploadZone] ZIP extraction error:', err)
+    } finally {
+      setIsExtracting(false)
+    }
+  }, [])
+
+  const handleFolderChange = useCallback(async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? [])
+    e.target.value = ''
+    if (files.length === 0) return
+
+    if (files.reduce((sum, file) => sum + file.size, 0) > MAX_UNZIP_BYTES) {
+      setLocalError('Pasta rejeitada: os arquivos selecionados excedem 50 MB no total.')
+      setDropState('error')
+      return
+    }
+
+    setIsExtracting(true)
+    setLocalError(null)
+    try {
+      const xmlFiles = files.filter(file => file.name.toLowerCase().endsWith('.xml'))
+      const preview: ZipPreviewItem[] = []
+      for (const file of xmlFiles) {
+        const path = file.webkitRelativePath || file.name
+        const exceedsFileLimit = file.size > MAX_SINGLE_BYTES
+        const content = exceedsFileLimit ? '' : await file.text()
+        const valid = !exceedsFileLimit && file.size > 0 && isNFeXml(content)
+        preview.push({
+          path,
+          name: file.name,
+          size: file.size,
+          valid,
+          reason: valid
+            ? undefined
+            : exceedsFileLimit
+              ? 'Arquivo excede o limite de 1 MB'
+              : file.size === 0
+                ? 'Arquivo vazio'
+                : content.includes('<!DOCTYPE')
+                  ? 'Rejeitado: contém DOCTYPE (possível XXE)'
+                  : 'Não é um XML de NF-e válido',
+          bytes: valid ? new Uint8Array(await file.arrayBuffer()) : undefined,
+        })
+      }
+
+      if (preview.length === 0) {
+        setLocalError('Nenhum arquivo .xml foi encontrado na pasta selecionada.')
+        return
+      }
+
+      preview.sort((a, b) => {
+        if (a.valid !== b.valid) return a.valid ? -1 : 1
+        return a.path.localeCompare(b.path)
+      })
+      const validItems = preview.filter(item => item.valid)
+      setZipPreview(preview)
+      setZipName(files[0]?.webkitRelativePath.split('/')[0] || 'Pasta selecionada')
+      setSelected(new Set(validItems.slice(0, MAX_BATCH_ITEMS).map(item => item.path)))
+      setDropState('idle')
+    } catch {
+      setLocalError('Não foi possível ler os XMLs da pasta selecionada.')
+      setDropState('error')
     } finally {
       setIsExtracting(false)
     }
@@ -246,8 +317,18 @@ export function UploadZone() {
     )
 
     setBatchStarted(true)
-    await processBatch(files, config)
-  }, [zipPreview, selected, processBatch, config])
+    await processBatch(files, config, { filenamePattern, outputMode })
+  }, [zipPreview, selected, processBatch, config, filenamePattern, outputMode])
+
+  const downloadBatch = useCallback(() => {
+    if (!outputBlob || !outputFilename) return
+    const url = URL.createObjectURL(outputBlob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = outputFilename
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }, [outputBlob, outputFilename])
 
   /* ─── Drag and drop  */
   const onDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
@@ -325,21 +406,38 @@ export function UploadZone() {
       <div className="w-full max-w-xl mx-auto flex flex-col gap-4">
         <BatchProgress items={items} current={current} total={total} />
         {!running && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="
-              mx-auto flex items-center gap-2
-              px-4 py-2 rounded-lg text-sm font-medium
-              border border-surface-200 dark:border-surface-700
-              text-surface-600 dark:text-surface-400
-              hover:bg-surface-50 dark:hover:bg-surface-900
-              transition-colors duration-150
-            "
-          >
-            <X size={14} strokeWidth={2} />
-            Processar outro lote
-          </button>
+          <>
+            {outputBlob && (
+              <button
+                type="button"
+                onClick={downloadBatch}
+                className="
+                  mx-auto flex items-center gap-2
+                  px-4 py-2 rounded-lg text-sm font-semibold text-white
+                  bg-brand-700 hover:bg-brand-800 dark:bg-brand-600 dark:hover:bg-brand-500
+                  transition-colors duration-150
+                "
+              >
+                <Download aria-hidden="true" size={15} />
+                Baixar {outputMode === 'merged' ? 'PDF único' : 'ZIP de PDFs'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={clearAll}
+              className="
+                mx-auto flex items-center gap-2
+                px-4 py-2 rounded-lg text-sm font-medium
+                border border-surface-200 dark:border-surface-700
+                text-surface-600 dark:text-surface-400
+                hover:bg-surface-50 dark:hover:bg-surface-900
+                transition-colors duration-150
+              "
+            >
+              <X size={14} strokeWidth={2} />
+              Processar outro lote
+            </button>
+          </>
         )}
       </div>
     )
@@ -353,9 +451,9 @@ export function UploadZone() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Archive size={16} className="text-brand-600 dark:text-brand-400" />
-            <span className="text-sm font-semibold text-surface-800 dark:text-surface-100 truncate max-w-[220px]">
+            <h1 className="text-sm font-semibold text-surface-800 dark:text-surface-100 truncate max-w-[220px]">
               {zipName}
-            </span>
+            </h1>
           </div>
           <button
             type="button"
@@ -376,7 +474,7 @@ export function UploadZone() {
           ">
             <Info size={14} className="shrink-0 mt-0.5" />
             <span>
-              O ZIP contém <strong>{validCount} arquivos válidos</strong>.
+              A seleção contém <strong>{validCount} arquivos válidos</strong>.
               Selecione até <strong>{MAX_BATCH_ITEMS}</strong> para processar
               ({MAX_BATCH_ITEMS - selected.size} restantes disponíveis).
             </span>
@@ -391,16 +489,35 @@ export function UploadZone() {
         ">
           <Info size={14} className="shrink-0 mt-0.5" />
           <span>
-            Organize seus XMLs por mês no formato{' '}
+            Os PDFs serão nomeados usando o padrão abaixo. Tokens disponíveis: {' '}
             <code className="font-mono bg-brand-100 dark:bg-brand-900/50 px-1 rounded">
-              AAAA/MM/arquivo.xml
-            </code>{' '}
-            (ex:{' '}
-            <code className="font-mono bg-brand-100 dark:bg-brand-900/50 px-1 rounded">
-              2026/03/nfe.xml
+              {'{serie} {numero} {emitente}'}
             </code>
-            ). Evite nomes genéricos como "xmls" ou "notas".
           </span>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-surface-700 dark:text-surface-300">
+            Padrão do nome dos PDFs
+            <input
+              value={filenamePattern}
+              onChange={event => setFilenamePattern(event.target.value)}
+              maxLength={100}
+              aria-label="Padrão do nome dos PDFs"
+              className="w-full rounded-lg border border-surface-300 dark:border-surface-700 bg-white dark:bg-surface-900 px-3 py-2 text-sm"
+            />
+          </label>
+          <fieldset className="flex flex-col gap-1.5 text-xs font-medium text-surface-700 dark:text-surface-300">
+            <legend>Formato de saída</legend>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="batch-output" checked={outputMode === 'zip'} onChange={() => setOutputMode('zip')} />
+              ZIP com PDFs separados
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="batch-output" checked={outputMode === 'merged'} onChange={() => setOutputMode('merged')} />
+              PDF único mesclado
+            </label>
+          </fieldset>
         </div>
 
         <div className="rounded-xl border border-surface-200 dark:border-surface-700 overflow-hidden">
@@ -451,7 +568,7 @@ export function UploadZone() {
                     <p className="text-xs font-medium text-surface-700 dark:text-surface-300 truncate">
                       {item.name}
                     </p>
-                    <p className="text-[10px] text-surface-400 dark:text-surface-500 truncate">
+                    <p className="text-[10px] text-surface-600 dark:text-surface-400 truncate">
                       {item.path !== item.name ? item.path + ' · ' : ''}
                       {formatBytes(item.size)}
                     </p>
@@ -460,16 +577,6 @@ export function UploadZone() {
                     )}
                   </div>
 
-                  {item.valid && selected.has(item.path) && (
-                    <button
-                      type="button"
-                      onClick={e => { e.preventDefault(); toggleItem(item.path) }}
-                      aria-label={`Remover ${item.name} da seleção`}
-                      className="shrink-0 text-surface-300 hover:text-danger-500 transition-colors"
-                    >
-                      <Trash2 size={12} strokeWidth={2} />
-                    </button>
-                  )}
                 </label>
               </li>
             ))}
@@ -512,16 +619,36 @@ export function UploadZone() {
           Converta seu XML
           <span className="text-gradient-brand"> NF-e</span>
         </h1>
-        <p className="text-sm text-surface-500 dark:text-surface-400">
+        <p className="text-sm text-surface-600 dark:text-surface-400">
           Gere o DANFE em PDF ou Etiqueta Térmica 80mm.
           Sem cadastro, sem armazenamento.
         </p>
       </div>
 
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPTED_MIME}
+        className="sr-only"
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={onInputChange}
+      />
+      <input
+        ref={folderInputRef}
+        type="file"
+        multiple
+        {...{ webkitdirectory: '' }}
+        className="sr-only"
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={handleFolderChange}
+      />
+
       <div
         role="button"
         tabIndex={0}
-        aria-label="Área de upload: clique ou arraste um XML de NF-e ou um ZIP com até 10 NF-es"
+        aria-label="Área de upload: clique ou arraste um XML de NF-e ou um ZIP com até 50 NF-es"
         aria-describedby="upload-hint upload-error"
         aria-disabled={isLoading}
         className={`
@@ -539,16 +666,6 @@ export function UploadZone() {
         onClick={openPicker}
         onKeyDown={onKeyDown}
       >
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ACCEPTED_MIME}
-          className="sr-only"
-          aria-hidden="true"
-          tabIndex={-1}
-          onChange={onInputChange}
-        />
-
         <div
           aria-hidden="true"
           className={`
@@ -595,13 +712,13 @@ export function UploadZone() {
         ) : (
           <div className="space-y-1">
             <p className="text-sm font-medium text-surface-700 dark:text-surface-300">
-              <span className="text-brand-600 dark:text-brand-400 underline underline-offset-2">
+              <span className="text-brand-700 dark:text-brand-400 underline underline-offset-2">
                 Clique para selecionar
               </span>
               {' '}ou arraste o arquivo
             </p>
-            <p id="upload-hint" className="text-xs text-surface-400 dark:text-surface-500">
-              XML de NF-e (máx. 1 MB) · ZIP com até 10 NF-es (máx. 50 MB)
+            <p id="upload-hint" className="text-xs text-surface-600 dark:text-surface-400">
+              XML de NF-e (máx. 1 MB) · ZIP/pasta até 50 NF-es (máx. 50 MB)
             </p>
           </div>
         )}
@@ -613,6 +730,15 @@ export function UploadZone() {
           />
         )}
       </div>
+
+      <button
+        type="button"
+        onClick={() => folderInputRef.current?.click()}
+        className="mx-auto inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-950/40"
+      >
+        <FolderOpen aria-hidden="true" size={16} />
+        Selecionar pasta com XMLs
+      </button>
 
       {errorMessage && (
         <div
@@ -656,7 +782,7 @@ export function UploadZone() {
         </div>
       )}
 
-      <p className="text-center text-xs text-surface-400 dark:text-surface-600">
+      <p className="text-center text-xs text-surface-600 dark:text-surface-400">
         Processado localmente · Nenhum dado é enviado ao servidor
       </p>
 

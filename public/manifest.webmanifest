@@ -4,6 +4,7 @@
   "name":             "DanfeGen — Conversor NF-e para DANFE",
   "short_name":       "DanfeGen",
   "description":      "Conversor gratuito de XML NF-e para DANFE PDF e Etiqueta Térmica 80mm.",
+  "id":               "https://danfe-gen.vercel.app/",
   "start_url":        "/",
   "scope":            "/",
   "display":          "standalone",
